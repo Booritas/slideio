@@ -32,6 +32,11 @@ TransformerScene::TransformerScene(std::shared_ptr<CVScene> originScene,
     for (int channel = 0; channel < originScene->getNumChannels(); ++channel) {
         dataTypes.push_back(originScene->getChannelDataType(channel));
     }
+    std::vector<std::string> names;
+    names.reserve(originScene->getNumChannels());
+    for (int channel = 0; channel < originScene->getNumChannels(); ++channel) {
+        names.push_back(originScene->getChannelName(channel));
+    }
     ColorProfile profile = originScene->getColorProfile();
 
     for (const auto& transformation : list) {
@@ -47,6 +52,7 @@ TransformerScene::TransformerScene(std::shared_ptr<CVScene> originScene,
         m_transformations.push_back(bound ? std::static_pointer_cast<Transformation>(bound)
                                           : transformation);
         dataTypes = transformationEx->computeChannelDataTypes(dataTypes);
+        names = transformationEx->computeChannelNames(names);
         // computeColorProfile, not amendColorProfile: this accumulator says what
         // the *next* transformation will be handed, and after a colour
         // conversion that is the target space, not the source the scene still
@@ -55,6 +61,7 @@ TransformerScene::TransformerScene(std::shared_ptr<CVScene> originScene,
         profile = transformationEx->computeColorProfile(profile);
     }
     m_channelDataTypes = dataTypes;
+    m_channelNames = names;
     computeInflationValue();
 
     // The origin's pyramid, copied verbatim. A transformation changes what a
@@ -136,7 +143,7 @@ int TransformerScene::getNumTFrames() const
 
 std::string TransformerScene::getChannelName(int channel) const
 {
-    return m_originScene->getChannelName(channel);
+    return m_channelNames[channel];
 }
 
 double TransformerScene::getZSliceResolution() const

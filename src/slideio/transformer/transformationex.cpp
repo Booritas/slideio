@@ -20,3 +20,8 @@ int TransformationEx::getInflationValue() const
 {
     return 0;
 }
+
+std::vector<std::string> TransformationEx::computeChannelNames(const std::vector<std::string>& names) const
+{
+    return names;
+}
