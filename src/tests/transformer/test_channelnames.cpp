@@ -6,6 +6,7 @@
 #include <memory>
 #include "tests/testlib/testscene.hpp"
 #include "slideio/core/exceptions.hpp"
+#include "slideio/transformer/cannyfilter.hpp"
 #include "slideio/transformer/colortransformation.hpp"
 #include "slideio/transformer/gaussianblurfilter.hpp"
 #include "slideio/transformer/transformationex.hpp"
@@ -47,13 +48,17 @@ namespace
         }
     };
 
-    // Declares two channels but names one: a broken override the scene must refuse.
+    // Declares two channels but names some other number of them: a broken
+    // override the scene must refuse.
     class MisnamingTransformation : public RenamingTransformation
     {
     public:
+        explicit MisnamingTransformation(std::vector<std::string> names) : m_names(std::move(names)) {}
         std::vector<std::string> computeChannelNames(const std::vector<std::string>&) const override {
-            return { "A" };
+            return m_names;
         }
+    private:
+        std::vector<std::string> m_names;
     };
 
     std::shared_ptr<TransformerScene> wrap(const std::shared_ptr<CVScene>& origin,
@@ -81,6 +86,13 @@ TEST(ChannelNames, grayKeepsOriginChannelZeroName)
     EXPECT_EQ(scene->getChannelName(0), "origin0");
 }
 
+TEST(ChannelNames, cannyKeepsOriginChannelZeroName)
+{
+    auto scene = wrap(namedOrigin(), { std::make_shared<CannyFilter>() });
+    ASSERT_EQ(scene->getNumChannels(), 1);
+    EXPECT_EQ(scene->getChannelName(0), "origin0");
+}
+
 TEST(ChannelNames, overridingTransformationRenames)
 {
     auto scene = wrap(namedOrigin(), { std::make_shared<RenamingTransformation>() });
@@ -98,7 +110,10 @@ TEST(ChannelNames, chainAccumulates)
     EXPECT_EQ(scene->getChannelName(1), "B");
 }
 
-TEST(ChannelNames, tooFewNamesAreRefused)
+TEST(ChannelNames, nameAndTypeCountsMustAgree)
 {
-    EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>() }), RuntimeError);
+    const std::vector<std::string> tooFew{ "A" };
+    const std::vector<std::string> tooMany{ "A", "B", "C" };
+    EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>(tooFew) }), RuntimeError);
+    EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>(tooMany) }), RuntimeError);
 }

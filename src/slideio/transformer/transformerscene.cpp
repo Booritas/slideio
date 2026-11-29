@@ -55,17 +55,13 @@ TransformerScene::TransformerScene(std::shared_ptr<CVScene> originScene,
         dataTypes = transformationEx->computeChannelDataTypes(dataTypes);
         names = transformationEx->computeChannelNames(names);
         // getChannelName indexes the names by a channel number validated against
-        // the data types, so the two must agree -- checked here, at bind time.
-        // Surplus names are what the pass-through default leaves behind a
-        // transformation that drops trailing channels (gray keeps three origin
-        // names for its one channel), so they are trimmed; too few names is a
-        // broken override and is refused.
-        if (names.size() < dataTypes.size()) {
+        // the data types, so the two must agree -- checked here, at bind time,
+        // rather than surfacing as an out-of-range read later.
+        if (names.size() != dataTypes.size()) {
             RAISE_RUNTIME_ERROR << "TransformScene: transformation " << transformationEx->getType()
                                 << " names " << names.size() << " channels but produces "
                                 << dataTypes.size();
         }
-        names.resize(dataTypes.size());
         // computeColorProfile, not amendColorProfile: this accumulator says what
         // the *next* transformation will be handed, and after a colour
         // conversion that is the target space, not the source the scene still

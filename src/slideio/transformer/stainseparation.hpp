@@ -55,7 +55,8 @@ namespace slideio
         std::vector<std::array<double, 3>> getStainVectors() const;
         bool getResidual() const { return m_residual; }
         void setResidual(bool residual) { m_residual = residual; }
-        /**@brief the configured background intensity I0; 0 means auto. */
+        /**@brief the configured background intensity I0; 0 means auto, and an
+         * explicit value must be >= 1 (anything else throws immediately).*/
         double getBackground() const { return m_background; }
         void setBackground(double background);
         /**@brief the I0 a bound copy separates with; 0 on an unbound object. */

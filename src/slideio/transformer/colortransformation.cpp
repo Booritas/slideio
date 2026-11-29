@@ -55,3 +55,13 @@ std::vector<slideio::DataType> slideio::ColorTransformation::computeChannelDataT
     }
     return TransformationEx::computeChannelDataTypes(channels);
 }
+
+std::vector<std::string> slideio::ColorTransformation::computeChannelNames(
+    const std::vector<std::string>& names) const
+{
+    // Mirrors computeChannelDataTypes: gray drops to the first channel.
+    if (getColorSpace() == ColorSpace::GRAY && !names.empty()) {
+        return { names[0] };
+    }
+    return TransformationEx::computeChannelNames(names);
+}

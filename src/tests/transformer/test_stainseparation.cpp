@@ -367,6 +367,10 @@ TEST(StainSeparation, settersRejectImmediately)
     StainSeparation filter;
     EXPECT_THROW(filter.setBackground(-1.), RuntimeError);
     EXPECT_THROW(filter.setBackground(std::numeric_limits<double>::quiet_NaN()), RuntimeError);
+    EXPECT_THROW(filter.setBackground(0.5), RuntimeError);
+    EXPECT_THROW(filter.setBackground(0.999), RuntimeError);
+    EXPECT_NO_THROW(filter.setBackground(1.));
+    EXPECT_NO_THROW(filter.setBackground(0.));
     EXPECT_THROW(filter.setCustomStains({ "A", "B" }, { { 0.1, 0.2, 0.3 } }), RuntimeError);
     EXPECT_THROW(filter.setCustomStains({ "A" }, { { 0.1, 0.2, 0.3 } }), RuntimeError);
     EXPECT_THROW(filter.setCustomStains({ "A", "B", "C", "D" },

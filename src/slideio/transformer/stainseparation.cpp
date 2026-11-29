@@ -80,9 +80,10 @@ std::vector<std::array<double, 3>> StainSeparation::getStainVectors() const
 
 void StainSeparation::setBackground(double background)
 {
-    // Written so NaN fails too.
-    if (!(background >= 0.) || !std::isfinite(background)) {
-        RAISE_RUNTIME_ERROR << "StainSeparation: the background intensity must be a finite value > 0,"
+    // Written so NaN fails too. Below 1 is refused because intensities are
+    // clamped to at least 1 before dividing by I0, so every OD would be 0.
+    if (!(background == 0. || background >= 1.) || !std::isfinite(background)) {
+        RAISE_RUNTIME_ERROR << "StainSeparation: the background intensity must be a finite value >= 1,"
                                " or 0 for auto; received " << background;
     }
     m_background = background;

@@ -57,9 +57,11 @@ namespace slideio
          * The sibling of computeChannelDataTypes(): the chain accumulates it so
          * the scene can name its output channels. The default passes the names
          * through unchanged, which is right for every transformation that keeps
-         * its channels (a blur) or drops to the first one (gray). A
-         * transformation that creates new channels overrides it, and must return
-         * as many names as computeChannelDataTypes() returns types. */
+         * its channels (a blur). A transformation that changes the channel
+         * count -- gray or Canny dropping to one channel, a stain separation
+         * creating new ones -- overrides it, and must return exactly as many
+         * names as computeChannelDataTypes() returns types: TransformerScene
+         * refuses a mismatch at bind time. */
         virtual std::vector<std::string> computeChannelNames(const std::vector<std::string>& names) const;
         virtual int getInflationValue() const;
         virtual void applyTransformation(const cv::Mat& block, cv::OutputArray transformedBlock) const = 0;
