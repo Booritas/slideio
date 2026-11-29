@@ -10,6 +10,24 @@ StainSeparationWrap::StainSeparationWrap() {
     m_filter = std::make_shared<StainSeparation>();
 }
 
+static std::shared_ptr<StainSeparation> cloneFilter(const std::shared_ptr<StainSeparation>& filter) {
+    // A moved-from wrapper has no filter; its copy has none either.
+    return filter ? std::make_shared<StainSeparation>(*filter) : nullptr;
+}
+
+StainSeparationWrap::StainSeparationWrap(const StainSeparationWrap& other)
+    : TransformationWrapper(other),
+      m_filter(cloneFilter(other.m_filter)) {
+}
+
+StainSeparationWrap& StainSeparationWrap::operator=(const StainSeparationWrap& other) {
+    if (this == &other)
+        return *this;
+    TransformationWrapper::operator =(other);
+    m_filter = cloneFilter(other.m_filter);
+    return *this;
+}
+
 StainSeparationWrap::StainSeparationWrap(const StainSeparation& filter) {
     m_filter = std::make_shared<StainSeparation>(filter);
 }

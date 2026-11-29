@@ -8,6 +8,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_MSC_VER)
@@ -55,23 +56,18 @@ namespace slideio
     class SLIDEIO_TRANSFORMER_EXPORTS StainSeparationWrap : public TransformationWrapper
     {
     public:
-        StainSeparationWrap(const StainSeparationWrap& other)
-            : TransformationWrapper(other),
-              m_filter(other.m_filter) {
-        }
+        /**@brief copies the configuration into a filter of the copy's own.
+         *
+         * A copy does not share its filter with the original, so configuring
+         * one never changes the other -- the channel count included.*/
+        StainSeparationWrap(const StainSeparationWrap& other);
 
         StainSeparationWrap(StainSeparationWrap&& other) noexcept
             : TransformationWrapper(std::move(other)),
               m_filter(std::move(other.m_filter)) {
         }
 
-        StainSeparationWrap& operator=(const StainSeparationWrap& other) {
-            if (this == &other)
-                return *this;
-            TransformationWrapper::operator =(other);
-            m_filter = other.m_filter;
-            return *this;
-        }
+        StainSeparationWrap& operator=(const StainSeparationWrap& other);
 
         StainSeparationWrap& operator=(StainSeparationWrap&& other) noexcept {
             if (this == &other)

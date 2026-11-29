@@ -633,6 +633,51 @@ TEST(StainSeparationScene, copyKeepsConfiguration)
     EXPECT_EQ(240., wrapCopy->getBackground());
 }
 
+TEST(StainSeparationScene, sceneIsIndependentOfLaterWrapperChanges)
+{
+    // The converter re-creates a transformed scene once per reader thread
+    // (rewrapOrigin). Each re-creation must bind the configuration the scene
+    // was made with, not whatever the caller's wrapper says by then.
+    auto origin = std::make_shared<TestScene>();
+    origin->setRect(cv::Rect(0, 0, 64, 64));
+    origin->setNumChannels(3);
+    origin->setChannelDataType(DataType::DT_Byte);
+    auto originScene = slideio::SceneInternal::createScene(origin);
+
+    StainSeparationWrap wrap;
+    wrap.setPreset(StainPreset::HE);
+    std::shared_ptr<Scene> scene = transformScene(originScene, wrap);
+    ASSERT_EQ(2, scene->getNumChannels());
+
+    wrap.setResidual(true);
+    EXPECT_EQ(2, scene->getNumChannels());
+    std::shared_ptr<CVScene> rewrapped = slideio::SceneInternal::getCVScene(scene)->rewrapOrigin(origin);
+    EXPECT_EQ(2, rewrapped->getNumChannels());
+
+    // The same through the transformation list, whose shared_ptrs the caller keeps.
+    auto filter = std::make_shared<StainSeparation>();
+    std::list<std::shared_ptr<Transformation>> chain{ filter };
+    std::shared_ptr<Scene> listScene = transformSceneEx(originScene, chain);
+    filter->setResidual(true);
+    EXPECT_EQ(2, slideio::SceneInternal::getCVScene(listScene)->rewrapOrigin(origin)->getNumChannels());
+}
+
+TEST(StainSeparationScene, wrapperCopyOwnsItsFilter)
+{
+    StainSeparationWrap original;
+    original.setPreset(StainPreset::HE);
+    StainSeparationWrap copy(original);
+    StainSeparationWrap assigned;
+    assigned = original;
+    original.setResidual(true);
+    original.setPreset(StainPreset::HDAB);
+    EXPECT_FALSE(copy.getResidual());
+    EXPECT_EQ(StainPreset::HE, copy.getPreset());
+    EXPECT_FALSE(assigned.getResidual());
+    EXPECT_EQ(StainPreset::HE, assigned.getPreset());
+    EXPECT_NE(original.getFilter().get(), copy.getFilter().get());
+}
+
 TEST(StainSeparationScene, presetSwitchKeepsCustomStains)
 {
     const std::vector<std::string> names{ "Alpha", "Beta" };
