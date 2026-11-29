@@ -17,6 +17,7 @@ set(TEST_SOURCES
   test_forwarding.cpp
   test_conversion.cpp
   test_channelnames.cpp
+  test_stainseparation.cpp
 )
 
 add_executable(${TEST_NAME} ${TEST_SOURCES})

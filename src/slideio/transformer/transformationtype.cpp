@@ -37,6 +37,9 @@ std::ostream& slideio::operator << (std::ostream& os, TransformationType type) {
     case TransformationType::ColorManagement:
         os << "ColorManagement";
         break;
+    case TransformationType::StainSeparation:
+        os << "StainSeparation";
+        break;
     default:
         os << "Unknown";
         break;

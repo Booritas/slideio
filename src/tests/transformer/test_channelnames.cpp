@@ -5,6 +5,7 @@
 #include <list>
 #include <memory>
 #include "tests/testlib/testscene.hpp"
+#include "slideio/core/exceptions.hpp"
 #include "slideio/transformer/colortransformation.hpp"
 #include "slideio/transformer/gaussianblurfilter.hpp"
 #include "slideio/transformer/transformationex.hpp"
@@ -43,6 +44,15 @@ namespace
         }
         void applyTransformation(const cv::Mat& block, cv::OutputArray transformedBlock) const override {
             block.copyTo(transformedBlock);
+        }
+    };
+
+    // Declares two channels but names one: a broken override the scene must refuse.
+    class MisnamingTransformation : public RenamingTransformation
+    {
+    public:
+        std::vector<std::string> computeChannelNames(const std::vector<std::string>&) const override {
+            return { "A" };
         }
     };
 
@@ -86,4 +96,9 @@ TEST(ChannelNames, chainAccumulates)
     ASSERT_EQ(scene->getNumChannels(), 2);
     EXPECT_EQ(scene->getChannelName(0), "A");
     EXPECT_EQ(scene->getChannelName(1), "B");
+}
+
+TEST(ChannelNames, tooFewNamesAreRefused)
+{
+    EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>() }), RuntimeError);
 }

@@ -19,6 +19,7 @@ namespace slideio
         BilateralFilter,
         CannyFilter,
         ColorManagement,
+        StainSeparation,
     };
 
     SLIDEIO_TRANSFORMER_EXPORTS std::ostream& operator << (std::ostream& os, TransformationType type);
