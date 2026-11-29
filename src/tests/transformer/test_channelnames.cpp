@@ -117,3 +117,11 @@ TEST(ChannelNames, nameAndTypeCountsMustAgree)
     EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>(tooFew) }), RuntimeError);
     EXPECT_THROW(wrap(namedOrigin(), { std::make_shared<MisnamingTransformation>(tooMany) }), RuntimeError);
 }
+
+TEST(ChannelNames, outOfRangeIndexReturnsEmpty)
+{
+    auto scene = wrap(namedOrigin(), { std::make_shared<RenamingTransformation>() });
+    ASSERT_EQ(scene->getNumChannels(), 2);
+    EXPECT_EQ(scene->getChannelName(-1), "");
+    EXPECT_EQ(scene->getChannelName(2), "");
+}

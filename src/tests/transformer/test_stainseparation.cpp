@@ -2,12 +2,14 @@
 // It is subject to the license terms in the LICENSE file found in the top-level directory
 // of this distribution and at http://slideio.com/license.html.
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
 #include <list>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 #include <opencv2/imgproc.hpp>
 #include "tests/testlib/testscene.hpp"
@@ -285,6 +287,57 @@ TEST(StainSeparation, complementRowMatchesImageJ)
     EXPECT_EQ(heVectors, bound->getStainVectors());
     // Binding returned a copy; the configured object is untouched.
     EXPECT_EQ(cv::Matx33d::zeros(), filter.getMatrix());
+}
+
+TEST(StainSeparation, complementRowMatchesImageJForHDAB)
+{
+    // By hand from the spec rule: normalise the two vectors, complement_c =
+    // sqrt(1 - h_c^2 - d_c^2), then normalise. H = (0.65003, 0.70403, 0.28601),
+    // D = (0.26815, 0.57031, 0.77643) gives (0.50556, 0.17910, 0.31536) under
+    // the root and, over its length 1.00001, (0.7110, 0.4232, 0.5616).
+    auto filter = withPreset(StainPreset::HDAB);
+    auto bound = std::dynamic_pointer_cast<StainSeparation>(
+        filter->bindToSource(MatScene(bytes3), bytes3, ColorProfile()));
+    ASSERT_NE(nullptr, bound.get());
+    const cv::Matx33d m = bound->getMatrix();
+    EXPECT_NEAR(0.7110, m(2, 0), 1e-3);
+    EXPECT_NEAR(0.4232, m(2, 1), 1e-3);
+    EXPECT_NEAR(0.5616, m(2, 2), 1e-3);
+}
+
+TEST(StainSeparation, roundTripTwelveBitWithColour)
+{
+    // Non-white 12-bit pixels under the auto background (4095, from the
+    // significant bits), not the 65535 a plain uint16 would assume.
+    const std::vector<std::vector<double>> amounts{ { 0.5, 0.2 } };
+    const cv::Mat image = synthesise(heVectors, amounts, 4095., CV_16U);
+    const std::vector<float> got = separatePixel(image, withPreset(StainPreset::HE), { 12, 12, 12 });
+    ASSERT_EQ(2u, got.size());
+    EXPECT_NEAR(0.5, got[0], 0.002);
+    EXPECT_NEAR(0.2, got[1], 0.002);
+}
+
+TEST(StainSeparation, rebindDoesNotAliasProjection)
+{
+    // A bound copy is itself configurable. Rebinding it after a preset change
+    // must not rewrite the projection the first bound copy applies.
+    const cv::Mat pixel = bytePixel(100, 150, 200);
+    auto first = std::dynamic_pointer_cast<StainSeparation>(
+        withPreset(StainPreset::HE)->bindToSource(MatScene(bytes3), bytes3, ColorProfile()));
+    ASSERT_NE(nullptr, first.get());
+    cv::Mat before;
+    first->applyTransformation(pixel, before);
+
+    first->setPreset(StainPreset::HDAB);
+    auto second = first->bindToSource(MatScene(bytes3), bytes3, ColorProfile());
+    ASSERT_NE(nullptr, second.get());
+
+    cv::Mat after;
+    first->applyTransformation(pixel, after);
+    ASSERT_EQ(before.channels(), after.channels());
+    for (int c = 0; c < before.channels(); ++c) {
+        EXPECT_EQ(before.ptr<float>(0)[c], after.ptr<float>(0)[c]);
+    }
 }
 
 TEST(StainSeparation, whiteIsZero)

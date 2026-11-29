@@ -6,6 +6,7 @@
 #include "slideio/core/slideio_enums.hpp"
 #include "slideio/core/cvscene.hpp"
 #include "slideio/core/exceptions.hpp"
+#include "slideio/core/log.hpp"
 
 using namespace slideio;
 
@@ -179,7 +180,8 @@ std::shared_ptr<TransformationEx> StainSeparation::bindToSource(
     // row j. OD = -ln(I/I0) / ln(10) folds the sign and base in.
     const int outputs = outputChannelCount();
     const double scale = -1. / std::log(10.);
-    bound->m_projection.create(outputs, 3, CV_32F);
+    // A fresh buffer: the copy above shares the header and data of m_projection.
+    bound->m_projection = cv::Mat(outputs, 3, CV_32F);
     for (int j = 0; j < outputs; ++j) {
         for (int c = 0; c < 3; ++c) {
             bound->m_projection.at<float>(j, c) = static_cast<float>(scale * inverse(c, j));
@@ -187,7 +189,9 @@ std::shared_ptr<TransformationEx> StainSeparation::bindToSource(
     }
 
     double background = m_background;
+    std::string origin = "explicit";
     if (background == 0.) {
+        origin = "auto, full range";
         background = 65535.;
         if (dataType == DataType::DT_Byte) {
             background = 255.;
@@ -204,10 +208,12 @@ std::shared_ptr<TransformationEx> StainSeparation::bindToSource(
                 && source.getChannelSignificantBits(1) == bits
                 && source.getChannelSignificantBits(2) == bits) {
                 background = static_cast<double>((1 << bits) - 1);
+                origin = "auto, " + std::to_string(bits) + " significant bits";
             }
         }
     }
     bound->m_resolvedBackground = background;
+    SLIDEIO_LOG(INFO) << "StainSeparation: background I0=" << background << " (" << origin << ")";
     bound->m_bound = true;
     return bound;
 }

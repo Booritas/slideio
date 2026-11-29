@@ -152,6 +152,11 @@ int TransformerScene::getNumTFrames() const
 
 std::string TransformerScene::getChannelName(int channel) const
 {
+    // Out of range answers "" as the origin does, and as this did before
+    // transformations could rename channels.
+    if (channel < 0 || channel >= static_cast<int>(m_channelNames.size())) {
+        return CVScene::getChannelName(channel);
+    }
     return m_channelNames[channel];
 }
 
