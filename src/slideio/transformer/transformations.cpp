@@ -6,6 +6,7 @@
 #include "slideio/transformer/checkedcast.hpp"
 #include "slideio/transformer/colortransformation.hpp"
 #include "slideio/transformer/colormanagement.hpp"
+#include "slideio/transformer/stainseparation.hpp"
 #include "slideio/transformer/gaussianblurfilter.hpp"
 #include "slideio/transformer/laplacianfilter.hpp"
 #include "slideio/transformer/medianblurfilter.hpp"
@@ -75,6 +76,12 @@ std::shared_ptr<Transformation> slideio::makeTransformationCopy(const Transforma
             std::shared_ptr<TransformationEx> transformation(new ColorManagement(filter));
             return transformation;
         }
+    case TransformationType::StainSeparation:
+        {
+            const StainSeparation& filter = checkedTransformationCast<StainSeparation>(source);
+            std::shared_ptr<TransformationEx> transformation(new StainSeparation(filter));
+            return transformation;
+        }
     default:
         RAISE_RUNTIME_ERROR << "Unsupported transformation type " << (int)type << ".";
     }
@@ -135,6 +142,12 @@ std::shared_ptr<TransformationWrapper> slideio::makeTransformationCopy(const Tra
         {
             const ColorManagementWrap& filter = checkedTransformationCast<ColorManagementWrap>(source);
             std::shared_ptr<TransformationWrapper> transformation(new ColorManagementWrap(filter));
+            return transformation;
+        }
+    case TransformationType::StainSeparation:
+        {
+            const StainSeparationWrap& filter = checkedTransformationCast<StainSeparationWrap>(source);
+            std::shared_ptr<TransformationWrapper> transformation(new StainSeparationWrap(filter));
             return transformation;
         }
     default:

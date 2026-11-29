@@ -15,6 +15,16 @@
 #include "slideio/imagetools/icctransform.hpp"
 #include "slideio/transformer/stainseparation.hpp"
 #include "slideio/transformer/transformerscene.hpp"
+#include "slideio/transformer/stainseparationwrap.hpp"
+#include "slideio/transformer/transformer.hpp"
+#include "slideio/transformer/transformations.hpp"
+#include "slideio/transformer/colormanagement.hpp"
+#include "slideio/slideio/slideio.hpp"
+#include "slideio/slideio/scene.hpp"
+#include "slideio/slideio/sceneinternal.hpp"
+#include "slideio/core/cvscene.hpp"
+#include "slideio/core/levelinfo.hpp"
+#include "tests/testlib/testtools.hpp"
 
 using namespace slideio;
 
@@ -420,4 +430,170 @@ TEST(StainSeparation, colorProfileIsEmpty)
     // Provenance is left alone.
     const ColorProfile srgb = IccTransform::createSRGBProfile();
     EXPECT_EQ(srgb.getData(), bound->amendColorProfile(srgb).getData());
+}
+
+namespace
+{
+    std::shared_ptr<Scene> openCmuScene(const std::string& path)
+    {
+        std::shared_ptr<Slide> slide = openSlide(path, "AUTO");
+        return slide->getScene(0);
+    }
+}
+
+TEST(StainSeparationScene, namesAndTypesThroughPublicApi)
+{
+    const std::string path = TestTools::getTestImagePath("svs", "CMU-1-Small-Region.svs");
+    SLIDEIO_SKIP_IF_IMAGE_MISSING(path);
+    std::shared_ptr<Scene> origin = openCmuScene(path);
+    ASSERT_NE(nullptr, origin.get());
+    StainSeparationWrap wrap;
+    wrap.setPreset(StainPreset::HE);
+    std::shared_ptr<Scene> scene = transformScene(origin, wrap);
+    ASSERT_EQ(2, scene->getNumChannels());
+    EXPECT_EQ("Hematoxylin", scene->getChannelName(0));
+    EXPECT_EQ("Eosin", scene->getChannelName(1));
+    EXPECT_EQ(DataType::DT_Float32, scene->getChannelDataType(0));
+    EXPECT_EQ(DataType::DT_Float32, scene->getChannelDataType(1));
+}
+
+TEST(StainSeparationScene, readsSingleStainChannel)
+{
+    const std::string path = TestTools::getTestImagePath("svs", "CMU-1-Small-Region.svs");
+    SLIDEIO_SKIP_IF_IMAGE_MISSING(path);
+    std::shared_ptr<Scene> origin = openCmuScene(path);
+    ASSERT_NE(nullptr, origin.get());
+    StainSeparationWrap wrap;
+    wrap.setPreset(StainPreset::HE);
+    wrap.setResidual(true);
+    std::shared_ptr<Scene> scene = transformScene(origin, wrap);
+    ASSERT_EQ(3, scene->getNumChannels());
+
+    const std::tuple<int, int, int, int> block{ 0, 0, 256, 256 };
+    const size_t pixels = 256 * 256;
+    std::vector<float> all(pixels * 3);
+    scene->readBlock(block, all.data(), all.size() * sizeof(float));
+    for (int channel : { 0, 1 }) {
+        std::vector<float> single(pixels);
+        scene->readBlockChannels(block, { channel }, single.data(), single.size() * sizeof(float));
+        for (size_t i = 0; i < pixels; ++i) {
+            ASSERT_EQ(all[i * 3 + channel], single[i]) << "channel " << channel << " pixel " << i;
+        }
+    }
+}
+
+TEST(StainSeparationScene, levelReadMatchesSeparatedLevel)
+{
+    // A pyramid over the TestScene fake, which renders every pixel from its
+    // scene coordinate, so each level has distinct, checkable values.
+    auto origin = std::make_shared<TestScene>();
+    origin->setRect(cv::Rect(0, 0, 400, 300));
+    origin->setNumChannels(3);
+    origin->setChannelDataType(DataType::DT_Byte);
+    origin->setRenderCoordinates(true);
+    origin->addLevel(LevelInfo(0, { 400, 300 }, 1.0, 20.0, { 256, 256 }));
+    origin->addLevel(LevelInfo(1, { 200, 150 }, 0.5, 10.0, { 256, 256 }));
+    auto originScene = slideio::SceneInternal::createScene(origin);
+
+    StainSeparationWrap wrap;
+    wrap.setPreset(StainPreset::HE);
+    std::shared_ptr<Scene> scene = transformScene(originScene, wrap);
+    std::shared_ptr<CVScene> cvScene = slideio::SceneInternal::getCVScene(scene);
+
+    const int level = 1;
+    const cv::Size size(200, 150);
+    const cv::Rect rect(0, 0, size.width, size.height);
+
+    cv::Mat originRaster;
+    origin->readResampledLevelBlockChannels(level, rect, size, {}, originRaster);
+    cv::Mat transformedRaster;
+    cvScene->readResampledLevelBlockChannels(level, rect, size, {}, transformedRaster);
+
+    StainSeparation filter;
+    filter.setPreset(StainPreset::HE);
+    auto bound = filter.bindToSource(*origin, { DataType::DT_Byte, DataType::DT_Byte, DataType::DT_Byte },
+                                     origin->getColorProfile());
+    ASSERT_NE(nullptr, bound.get());
+    cv::Mat expected;
+    bound->applyTransformation(originRaster, expected);
+
+    ASSERT_EQ(expected.size(), transformedRaster.size());
+    ASSERT_EQ(2, transformedRaster.channels());
+    ASSERT_EQ(CV_32F, transformedRaster.depth());
+    for (int y = 0; y < expected.rows; ++y) {
+        const float* e = expected.ptr<float>(y);
+        const float* t = transformedRaster.ptr<float>(y);
+        for (int i = 0; i < expected.cols * 2; ++i) {
+            ASSERT_NEAR(e[i], t[i], 1e-5) << "y " << y << " i " << i;
+        }
+    }
+}
+
+TEST(StainSeparationScene, colorManagedInputWorks)
+{
+    const std::string path = TestTools::getTestImagePath("svs", "CMU-1-Small-Region.svs");
+    SLIDEIO_SKIP_IF_IMAGE_MISSING(path);
+    std::shared_ptr<Scene> origin = openCmuScene(path);
+    ASSERT_NE(nullptr, origin.get());
+    auto separation = std::make_shared<StainSeparation>();
+    separation->setPreset(StainPreset::HE);
+    std::list<std::shared_ptr<Transformation>> chain{
+        std::make_shared<ColorManagement>(ColorTarget::sRGB), separation };
+    std::shared_ptr<Scene> scene = transformSceneEx(origin, chain);
+    ASSERT_EQ(2, scene->getNumChannels());
+    std::vector<float> buffer(64 * 64 * 2);
+    scene->readBlock({ 0, 0, 64, 64 }, buffer.data(), buffer.size() * sizeof(float));
+    EXPECT_TRUE(std::all_of(buffer.begin(), buffer.end(), [](float v) { return std::isfinite(v); }));
+}
+
+TEST(StainSeparationScene, colorManagementAfterIsRejected)
+{
+    const std::string path = TestTools::getTestImagePath("svs", "CMU-1-Small-Region.svs");
+    SLIDEIO_SKIP_IF_IMAGE_MISSING(path);
+    std::shared_ptr<Scene> origin = openCmuScene(path);
+    ASSERT_NE(nullptr, origin.get());
+    std::list<std::shared_ptr<Transformation>> chain{
+        std::make_shared<StainSeparation>(), std::make_shared<ColorManagement>(ColorTarget::sRGB) };
+    EXPECT_THROW(transformSceneEx(origin, chain), RuntimeError);
+}
+
+TEST(StainSeparationScene, copyKeepsConfiguration)
+{
+    StainSeparation original;
+    original.setPreset(StainPreset::HDAB);
+    original.setResidual(true);
+    original.setBackground(240.);
+    auto copy = std::dynamic_pointer_cast<StainSeparation>(makeTransformationCopy(original));
+    ASSERT_NE(nullptr, copy.get());
+    EXPECT_EQ(StainPreset::HDAB, copy->getPreset());
+    EXPECT_TRUE(copy->getResidual());
+    EXPECT_EQ(240., copy->getBackground());
+
+    StainSeparationWrap wrap;
+    wrap.setPreset(StainPreset::HDAB);
+    wrap.setResidual(true);
+    wrap.setBackground(240.);
+    auto wrapCopy = std::dynamic_pointer_cast<StainSeparationWrap>(makeTransformationCopy(wrap));
+    ASSERT_NE(nullptr, wrapCopy.get());
+    EXPECT_EQ(StainPreset::HDAB, wrapCopy->getPreset());
+    EXPECT_TRUE(wrapCopy->getResidual());
+    EXPECT_EQ(240., wrapCopy->getBackground());
+}
+
+TEST(StainSeparationScene, presetSwitchKeepsCustomStains)
+{
+    const std::vector<std::string> names{ "Alpha", "Beta" };
+    const std::vector<Vector3> vectors{ { 0.65, 0.70, 0.29 }, { 0.07, 0.99, 0.11 } };
+    StainSeparationWrap wrap;
+    wrap.setCustomStains(names, vectors);
+    EXPECT_EQ(StainPreset::Custom, wrap.getPreset());
+
+    wrap.setPreset(StainPreset::HE);
+    ASSERT_EQ(2u, wrap.getStainNames().size());
+    EXPECT_EQ("Hematoxylin", wrap.getStainNames()[0]);
+    EXPECT_EQ("Eosin", wrap.getStainNames()[1]);
+
+    wrap.setPreset(StainPreset::Custom);
+    EXPECT_EQ(names, wrap.getStainNames());
+    EXPECT_EQ(vectors, wrap.getStainVectors());
 }

@@ -11,6 +11,7 @@
 #include "slideio/transformer/transformationtype.hpp"
 #include "slideio/transformer/wrappers.hpp"
 #include "slideio/transformer/filters.hpp"
+#include "slideio/transformer/stainseparation.hpp"
 
 using namespace slideio;
 
@@ -53,6 +54,8 @@ static std::shared_ptr<Transformation> transformFromWrapper(std::shared_ptr<slid
         return checkedTransformationCast<ColorTransformationWrap>(*wrap).getFilter();
     case TransformationType::ColorManagement:
         return checkedTransformationCast<ColorManagementWrap>(*wrap).getFilter();
+    case TransformationType::StainSeparation:
+        return checkedTransformationCast<StainSeparationWrap>(*wrap).getFilter();
     default:
         RAISE_RUNTIME_ERROR << "Unknown transformation type: " << wrap->getType();
     }
