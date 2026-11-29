@@ -11,3 +11,4 @@
 #include "slideio/transformer/scharrfilterwrap.hpp"
 #include "slideio/transformer/colortransformationwrap.hpp"
 #include "slideio/transformer/colormanagementwrap.hpp"
+#include "slideio/transformer/stainseparationwrap.hpp"

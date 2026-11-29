@@ -17,6 +17,15 @@ std::vector<DataType> CannyFilter::computeChannelDataTypes(const std::vector<Dat
     return {DataType::DT_Byte};
 }
 
+std::vector<std::string> CannyFilter::computeChannelNames(const std::vector<std::string>& names) const
+{
+    // Mirrors computeChannelDataTypes: one edge channel, whatever came in.
+    if (names.empty()) {
+        return { std::string() };
+    }
+    return { names[0] };
+}
+
 int CannyFilter::getInflationValue() const
 {
     return (getApertureSize() + 1) / 2;

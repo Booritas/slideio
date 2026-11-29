@@ -22,6 +22,11 @@ set(SOURCE_FILES
    ${CMAKE_CURRENT_SOURCE_DIR}/colormanagement.cpp
    ${CMAKE_CURRENT_SOURCE_DIR}/colormanagementwrap.hpp
    ${CMAKE_CURRENT_SOURCE_DIR}/colormanagementwrap.cpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/stainpreset.hpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/stainseparation.hpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/stainseparation.cpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/stainseparationwrap.hpp
+   ${CMAKE_CURRENT_SOURCE_DIR}/stainseparationwrap.cpp
    ${CMAKE_CURRENT_SOURCE_DIR}/transformations.hpp
    ${CMAKE_CURRENT_SOURCE_DIR}/transformations.cpp
    ${CMAKE_CURRENT_SOURCE_DIR}/transformertools.cpp

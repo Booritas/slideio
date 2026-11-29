@@ -125,6 +125,7 @@ namespace slideio
         std::list<std::shared_ptr<Transformation>> m_transformations;
         std::list<std::shared_ptr<Transformation>> m_unboundTransformations;
         std::vector<DataType> m_channelDataTypes;
+        std::vector<std::string> m_channelNames;
         int m_inflationValue;
     };
 }

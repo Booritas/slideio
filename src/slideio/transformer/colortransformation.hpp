@@ -56,6 +56,9 @@ namespace slideio
 
         void applyTransformation(const cv::Mat& block, cv::OutputArray transformedBlock) const override;
         std::vector<DataType> computeChannelDataTypes(const std::vector<DataType>& channels) const override;
+        /**@brief gray keeps origin channel 0's name for its one channel; every
+         * other colour space keeps the names as they are.*/
+        std::vector<std::string> computeChannelNames(const std::vector<std::string>& names) const override;
 
     private:
         ColorSpace m_colorSpace;

@@ -17,6 +17,8 @@ set(SLIDEIO_PUBLIC_HEADERS_transformer
     cannyfilterwrap.hpp
     colormanagementwrap.hpp
     colortransformationwrap.hpp
+    stainpreset.hpp
+    stainseparationwrap.hpp
     gaussianblurfilterwrap.hpp
     laplacianfilterwrap.hpp
     medianblurfilterwrap.hpp

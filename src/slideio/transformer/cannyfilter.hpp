@@ -96,6 +96,8 @@ namespace slideio
 
         void applyTransformation(const cv::Mat& block, cv::OutputArray transformedBlock) const override;
         std::vector<DataType> computeChannelDataTypes(const std::vector<DataType>& channels) const override;
+        /**@brief the single edge channel keeps origin channel 0's name. */
+        std::vector<std::string> computeChannelNames(const std::vector<std::string>& names) const override;
         int getInflationValue() const override;
 
     private:

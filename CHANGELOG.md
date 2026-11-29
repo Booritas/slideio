@@ -9,6 +9,16 @@ marked **Breaking** below summarise them.
 
 ### Added
 
+- **Transformer**: `StainSeparation`, a colour-deconvolution transformation
+  that turns a brightfield RGB scene into per-stain amounts. Presets HE, HDAB and
+  HED use the ImageJ Colour Deconvolution vectors; a custom two- or three-stain
+  matrix can be supplied with `setCustomStains`. A two-stain matrix can add an
+  ImageJ-style residual channel. The output is float32 optical-density units,
+  not clamped. The background intensity is automatic by default: 255 for 8-bit
+  data and, for 16-bit data, `2^bits - 1` from the scene's significant bits
+  (65535 when they are unknown or mixed); an explicit value overrides it.
+  Transformed scenes now report transformation-defined channel names (for
+  example the stain names); the names of GRAY and Canny output are unchanged.
 - **GDAL**: pyramid support for generic TIFFs. A TIFF whose SubIFDs or
   reduced-resolution pages form a pyramid (COG, libvips, bfconvert) opens as one
   scene with zoom levels, and a downscaled read is served from the matching

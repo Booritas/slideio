@@ -3,6 +3,7 @@
 // of this distribution and at http://slideio.com/license.html.
 #pragma once
 #include <vector>
+#include <string>
 #include <memory>
 #include <opencv2/core.hpp>
 
@@ -51,6 +52,17 @@ namespace slideio
             return m_type;
         }
         virtual std::vector<DataType> computeChannelDataTypes(const std::vector<DataType>& channels) const;
+        /**@brief the channel names of the blocks this transformation produces.
+         *
+         * The sibling of computeChannelDataTypes(): the chain accumulates it so
+         * the scene can name its output channels. The default passes the names
+         * through unchanged, which is right for every transformation that keeps
+         * its channels (a blur). A transformation that changes the channel
+         * count -- gray or Canny dropping to one channel, a stain separation
+         * creating new ones -- overrides it, and must return exactly as many
+         * names as computeChannelDataTypes() returns types: TransformerScene
+         * refuses a mismatch at bind time. */
+        virtual std::vector<std::string> computeChannelNames(const std::vector<std::string>& names) const;
         virtual int getInflationValue() const;
         virtual void applyTransformation(const cv::Mat& block, cv::OutputArray transformedBlock) const = 0;
 
