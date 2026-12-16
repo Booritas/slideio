@@ -31,6 +31,15 @@ marked **Breaking** below summarise them.
   run one at a time per file to bound memory. The handles a TIFF reads through
   come from one pool per file, bounded whatever the page count.
 
+### Fixed
+
+- **OME-TIFF**: `PhysicalSizeX` and `PhysicalSizeY` without a unit attribute
+  were ignored, and the scene used the TIFF directory resolution. They now use
+  the schema default, the micrometre, as the Z resolution already does.
+- **TIFF**: a `ResolutionUnit` of 1 (no absolute unit) gave the raw
+  `XResolution` as metres per pixel. The resolution is now 0 (unknown). This
+  also changes the GDAL and PKE drivers, which read the same directory value.
+
 ## [2.11.1] - 2026-11-22
 
 ### Fixed

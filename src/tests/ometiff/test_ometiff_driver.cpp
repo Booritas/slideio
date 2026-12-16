@@ -1270,3 +1270,46 @@ TEST(OMETiffDriver, singleTileSubIfdLevelIsReadExactlyForEveryChannel) {
     }
     scene.reset();
 }
+
+namespace
+{
+    // One 64 x 64 page with ResolutionUnit 1 (no absolute unit) and XResolution 1/1,
+    // as tifffile writes by default, and the given Pixels attributes.
+    void writeOmeTiffWithoutUnits(const std::string& path, const std::string& physicalSize) {
+        const std::string xml =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            "<OME xmlns=\"http://www.openmicroscopy.org/Schemas/OME/2016-06\">"
+            "<Image ID=\"Image:0\"><Pixels ID=\"Pixels:0\" DimensionOrder=\"XYCZT\" Type=\"uint8\""
+            " SizeX=\"64\" SizeY=\"64\" SizeC=\"1\" SizeZ=\"1\" SizeT=\"1\"" + physicalSize + ">"
+            "<Channel ID=\"Channel:0:0\" SamplesPerPixel=\"1\"/>"
+            "<TiffData IFD=\"0\" PlaneCount=\"1\"/></Pixels></Image></OME>";
+        std::unique_ptr<libtiff::TIFF, TiffCloser> tiff(libtiff::TIFFOpen(path.c_str(), "w"));
+        checkTiff(tiff != nullptr, "TIFFOpen");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_XRESOLUTION, 1.f) == 1, "XRESOLUTION");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_YRESOLUTION, 1.f) == 1, "YRESOLUTION");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_RESOLUTIONUNIT, RESUNIT_NONE) == 1, "RESOLUTIONUNIT");
+        writeTiledDirectory(tiff.get(), fixturePattern(64, 64, 0, 0), 64, xml.c_str(), 0, false);
+    }
+}
+
+// PhysicalSizeX without PhysicalSizeXUnit: the schema default unit is the micrometre.
+TEST(OMETiffDriver, physicalSizeWithoutUnitIsInMicrometres) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithoutUnits(path, " PhysicalSizeX=\"0.25\" PhysicalSizeY=\"0.5\"");
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.25e-6);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.5e-6);
+    scene.reset();
+}
+
+// No PhysicalSize and ResolutionUnit 1: the size of a pixel is unknown, not 1 m.
+TEST(OMETiffDriver, resolutionUnitNoneGivesUnknownResolution) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithoutUnits(path, "");
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.);
+    scene.reset();
+}
