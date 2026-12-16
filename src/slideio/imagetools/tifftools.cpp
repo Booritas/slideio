@@ -583,8 +583,9 @@ void TiffTools::scanTiffDirTags(libtiff::TIFF* tiff, int dirIndex, int64_t dirOf
         dir.res.y = 0.01 / resy;
     }
     else {
-        dir.res.x = resx;
-        dir.res.y = resy;
+        // RESUNIT_NONE (no absolute unit) or no tag: the size of a pixel is unknown
+        dir.res.x = 0.;
+        dir.res.y = 0.;
     }
     dir.position = {posx, posy};
     bool tiled = libtiff::TIFFIsTiled(tiff);
