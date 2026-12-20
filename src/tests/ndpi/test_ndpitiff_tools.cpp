@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "slideio/drivers/ndpi/ndpitifftools.hpp"
+#include "slideio/drivers/ndpi/ndpilibtiff.hpp"
 #include "tests/testlib/testtools.hpp"
 #include <memory>
 #include <string>
@@ -560,4 +561,75 @@ TEST_F(NDPITiffToolsTests, scanTiffDirTagsClearsTheDateTimeWhenTheTagIsAbsent)
     slideio::NDPITiffTools::scanTiffDirTags(undatedTiff, 0, 0, dir);
     slideio::NDPITiffTools::closeTiffFile(undatedTiff);
     EXPECT_TRUE(dir.dateTime.empty()) << "stale DateTime survived: " << dir.dateTime;
+}
+
+namespace
+{
+    // One 64 x 64 8-bit page, written with the NDPI libtiff fork, carrying
+    // XResolution and YResolution, and the given ResolutionUnit when it is
+    // non-zero; 0 leaves the tag out of the file.
+    void writeTiffWithResolution(const std::string& path, float resolution, uint16_t resolutionUnit)
+    {
+        libtiff::TIFF* tiff = libtiff::TIFFOpen(path.c_str(), "w");
+        ASSERT_TRUE(tiff != nullptr) << "Failed to create temporary TIFF file";
+        libtiff::TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, 8U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, 1U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+        libtiff::TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+        libtiff::TIFFSetField(tiff, TIFFTAG_ROWSPERSTRIP, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_XRESOLUTION, resolution);
+        libtiff::TIFFSetField(tiff, TIFFTAG_YRESOLUTION, resolution);
+        if (resolutionUnit != 0) {
+            libtiff::TIFFSetField(tiff, TIFFTAG_RESOLUTIONUNIT, resolutionUnit);
+        }
+        std::vector<uint8_t> stripData(64 * 64, 0);
+        libtiff::TIFFWriteEncodedStrip(tiff, 0, stripData.data(), (int)stripData.size());
+        libtiff::TIFFClose(tiff);
+    }
+
+    slideio::Resolution scanResolution(const std::string& path)
+    {
+        libtiff::TIFF* tiff = slideio::NDPITiffTools::openTiffFile(path);
+        if (tiff == nullptr) {
+            throw std::runtime_error("Failed to open temporary TIFF file");
+        }
+        slideio::NDPITiffDirectory dir;
+        slideio::NDPITiffTools::scanTiffDirTags(tiff, 0, 0, dir);
+        slideio::NDPITiffTools::closeTiffFile(tiff);
+        return dir.res;
+    }
+}
+
+// The NDPI driver keeps its own copy of the directory scan, so the three
+// resolution cases TiffTools gets right have to be checked here too.
+TEST(NDPITiffTools, resolutionInInchesIsConverted)
+{
+    slideio::TempFile tempTiff("tif");
+    writeTiffWithResolution(tempTiff.getPath().string(), 25400.f, RESUNIT_INCH);
+    const slideio::Resolution res = scanResolution(tempTiff.getPath().string());
+    EXPECT_DOUBLE_EQ(res.x, 1e-6);
+    EXPECT_DOUBLE_EQ(res.y, 1e-6);
+}
+
+// TIFF 6.0 defines the default ResolutionUnit as the inch.
+TEST(NDPITiffTools, resolutionWithoutUnitTagIsInDotsPerInch)
+{
+    slideio::TempFile tempTiff("tif");
+    writeTiffWithResolution(tempTiff.getPath().string(), 40000.f, 0);
+    const slideio::Resolution res = scanResolution(tempTiff.getPath().string());
+    EXPECT_DOUBLE_EQ(res.x, 0.0254 / 40000.);
+    EXPECT_DOUBLE_EQ(res.y, 0.0254 / 40000.);
+}
+
+// A ResolutionUnit of 1 says the numbers have no absolute unit: the size of a
+// pixel is unknown, and the raw XResolution is not a length.
+TEST(NDPITiffTools, resolutionUnitNoneGivesUnknownResolution)
+{
+    slideio::TempFile tempTiff("tif");
+    writeTiffWithResolution(tempTiff.getPath().string(), 2270.f, RESUNIT_NONE);
+    const slideio::Resolution res = scanResolution(tempTiff.getPath().string());
+    EXPECT_DOUBLE_EQ(res.x, 0.);
+    EXPECT_DOUBLE_EQ(res.y, 0.);
 }

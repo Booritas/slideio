@@ -2,6 +2,7 @@
 // It is subject to the license terms in the LICENSE file found in the top-level directory
 // of this distribution and at http://slideio.com/license.html.
 #include "slideio/drivers/ome-tiff/ottools.hpp"
+#include <unordered_map>
 #include <cmath>
 #include <map>
 #include <tinyxml2.h>
@@ -52,108 +53,40 @@ DataType OTTools::stringToDataType(const std::string& type) {
 	return DataType::DT_Unknown;
 }
 
+std::optional<double> OTTools::lengthUnitToMeters(const std::string& unit) {
+	// The OME UnitsLength enumeration, metres per unit. Prefixes are case
+	// sensitive: Ym is the yottametre and ym the yoctometre.
+	static const std::unordered_map<std::string, double> factors = {
+		{"Ym", 1e24}, {"Zm", 1e21}, {"Em", 1e18}, {"Pm", 1e15}, {"Tm", 1e12},
+		{"Gm", 1e9}, {"Mm", 1e6}, {"km", 1e3}, {"hm", 1e2}, {"dam", 1e1},
+		{"m", 1.0},
+		{"dm", 1e-1}, {"cm", 1e-2}, {"mm", 1e-3},
+		{"\xC2\xB5m", 1e-6},  // U+00B5 MICRO SIGN, the schema's spelling
+		{"\xCE\xBCm", 1e-6},  // U+03BC GREEK SMALL LETTER MU, which some writers emit
+		{"um", 1e-6},
+		{"nm", 1e-9}, {"pm", 1e-12}, {"fm", 1e-15}, {"am", 1e-18}, {"zm", 1e-21}, {"ym", 1e-24},
+		{"\xC3\x85", 1e-10},  // U+00C5 Angstrom
+		{"thou", 0.0000254}, {"mil", 0.0000254},
+		{"li", 0.0254 / 12.0},  // line, a twelfth of an inch
+		{"in", 0.0254}, {"ft", 0.3048}, {"yd", 0.9144}, {"mi", 1609.344},
+		{"ua", 149597870700.0}, {"ly", 9.4607e15}, {"pc", 3.0857e16},
+		{"pt", 0.0254 / 72.0},  // point, a seventy-second of an inch
+		// "pixel" and "reference frame" are in the enumeration but are not lengths.
+	};
+	const auto it = factors.find(unit);
+	if (it == factors.end()) {
+		return std::nullopt;
+	}
+	return it->second;
+}
+
 double OTTools::convertToMeters(double value, const std::string& unit) {
-	if (unit == "m") {
-		return value;
+	const auto factor = lengthUnitToMeters(unit);
+	if (!factor) {
+		SLIDEIO_LOG(WARNING) << "OTTools::convertToMeters: unsupported unit: '" << unit << "'";
+		return 0.;
 	}
-	else if (unit == "\xC2\xB5m") { // µm (micrometer)
-		return value * 1.e-6; // Micrometer
-	}
-	else if (unit == "mm") {
-		return value * 0.001;
-	}
-	else if (unit == "um") {
-		return value * 0.000001;
-	}
-	else if (unit == "nm") {
-		return value * 0.000000001;
-	}
-	else if (unit == "cm") {
-		return value * 0.01;
-	}
-	else if (unit == "km") {
-		return value * 1000.0;
-	}
-	else if (unit == "Ym") {
-		return value * 1e-24; // Yoctometer
-	}
-	else if (unit == "Zm") {
-		return value * 1e-21; // Zeptometer
-	}
-	else if (unit == "am") {
-		return value * 1e-18; // Attometer
-	}
-	else if (unit == "fm") {
-		return value * 1e-15; // Femtometer
-	}
-	else if (unit == "pm") {
-		return value * 1e-12; // Picometer
-	}
-	else if (unit == "Em") {
-		return value * 1e-18; // Exameter
-	}
-	else if (unit == "Pm") {
-		return value * 1e-15; // Petameter
-	}
-	else if (unit == "Tm") {
-		return value * 1e-12; // Terameter
-	}
-	else if (unit == "Gm") {
-		return value * 0.000000001; // Gigameter
-	}
-	else if (unit == "Mm") {
-		return value * 0.001; // Megameter
-	}
-	else if (unit == "dm") {
-		return value * 0.1; // Decimeter
-	}
-	else if (unit == "hm") {
-		return value * 10.0; // Hectometer
-	}
-	else if (unit == "dam") {
-		return value * 0.1; // Dekameter
-	}
-	else if (unit == "\xC3\x85") { // Å (Angstrom)
-		return value * 0.0000000001; // Angstrom
-	}
-	else if (unit == "thou") {
-		return value * 0.0000254; // Thou (thousandth of an inch)
-	}
-	else if (unit == "mil") {
-		return value * 0.0000254; // Mil (thousandth of an inch)
-	}
-	else if (unit == "in") {
-		return value * 0.0254; // Inch
-	}
-	else if (unit == "ft") {
-		return value * 0.3048; // Foot
-	}
-	else if (unit == "yd") {
-		return value * 0.9144; // Yard
-	}
-	else if (unit == "mi") {
-		return value * 1609.34; // Mile
-	}
-	else if (unit == "ua") {
-		return value * 149597870700.0; // Astronomical Unit (AU) in meters
-	}
-	else if (unit == "ly") {
-		return value * 9.4607e15; // Light Year in meters
-	}
-	else if (unit == "pc") {
-		return value * 3.0857e16; // Parsec in meters
-	}
-	else if (unit == "pt") {
-		return value * 0.000352777778; // Point (1/72 inch) in meters
-	}
-	else if (unit == "pc") {
-		return value * 0.000352777778; // Pica (12 points) in meters
-	}
-	else if (unit == "pixel") {
-		return value; 
-	}
-	SLIDEIO_LOG(WARNING) << "OTTools::convertToMeters: unsupported unit: " << unit;
-	return value; 
+	return value * *factor;
 }
 
 double OTTools::convertToSeconds(double tResolution, const std::string& units) {

@@ -221,13 +221,28 @@ void OTScene::initialize() {
     bool resolutionProcessed = false;
     double xRes = pixels->DoubleAttribute("PhysicalSizeX", 0.);
     double yRes = pixels->DoubleAttribute("PhysicalSizeY", 0.);
+    // The schema default for PhysicalSize*Unit is the micrometre, as in
+    // OTTools::readZSliceResolution.
     const char* xUnits = pixels->Attribute("PhysicalSizeXUnit");
-	const char* yUnits = pixels->Attribute("PhysicalSizeYUnit");
-    if (xRes > 0 && xUnits != nullptr && yRes > 0 && yUnits != nullptr) {
-        m_resolution.x = OTTools::convertToMeters(xRes, xUnits);
-		m_resolution.y = OTTools::convertToMeters(yRes, yUnits);
-        resolutionProcessed = true;
-	}
+    const char* yUnits = pixels->Attribute("PhysicalSizeYUnit");
+    if (xUnits == nullptr) xUnits = "\xC2\xB5m";
+    if (yUnits == nullptr) yUnits = "\xC2\xB5m";
+    if (xRes > 0 && yRes > 0) {
+        const auto xFactor = OTTools::lengthUnitToMeters(xUnits);
+        const auto yFactor = OTTools::lengthUnitToMeters(yUnits);
+        if (xFactor && yFactor) {
+            m_resolution.x = xRes * *xFactor;
+            m_resolution.y = yRes * *yFactor;
+            resolutionProcessed = true;
+        }
+        else {
+            // A unit we cannot read is not a licence to call the number metres.
+            // The TIFF directory resolution below may well be right; use it.
+            SLIDEIO_LOG(WARNING) << "OTScene: unreadable PhysicalSize unit '"
+                << (xFactor ? yUnits : xUnits) << "' in image " << m_imageId
+                << "; using the TIFF directory resolution";
+        }
+    }
 
     extractImageIndex();
     auto borrow = acquireContext();

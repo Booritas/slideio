@@ -203,7 +203,18 @@ jobs:
       - name: FileReader, ContextPool and GDAL pyramid tests under ThreadSanitizer
         env:
           OPENCV_FOR_THREADS_NUM: "1"
-        run: ./build/debug/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*"
+        run: ./build/debug/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiffTools.*"
+
+      # The OME-TIFF suites that write their own fixtures at run time;
+      # OTImageDriverTests, TiffDataTests, OTImageDriverColorProfile and
+      # OMETiffDriverCorpus read the slide corpus and are excluded.
+      - name: OME-TIFF fixture tests under ThreadSanitizer
+        run: ./build/debug/bin/slideio_ometiff_tests --gtest_filter="OMETiffDriver.*:OTToolsTests.*:OTDimensionsTest.*"
+
+      # The NDPI directory-scan tests over TIFFs written at run time; every other
+      # NDPI suite reads the slide corpus.
+      - name: NDPI fixture tests under ThreadSanitizer
+        run: ./build/debug/bin/slideio_ndpi_tests --gtest_filter="NDPITiffTools.*"
 
       # The MRXS suites that read only the fixtures committed in src/tests/mrxs/data;
       # MRXSCorpus* suites need the slide corpus and are excluded.
@@ -306,7 +317,9 @@ jobs:
               python3 install.py -a configure-only -c release
               python3 install.py -a build-only -c release
               # The suites that need no slide corpus, as elsewhere in this file.
-              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*"
+              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiffTools.*"
+              ./build/release/bin/slideio_ometiff_tests --gtest_filter="OMETiffDriver.*:OTToolsTests.*:OTDimensionsTest.*"
+              ./build/release/bin/slideio_ndpi_tests --gtest_filter="NDPITiffTools.*"
               ./build/release/bin/slideio_mrxs_tests --gtest_filter="-MRXSCorpus*"
               ./build/release/bin/slideio_bif_tests --gtest_filter="-BIFCorpus*"
               ./build/release/bin/slideio_lif_tests --gtest_filter="-LIFCorpus*"

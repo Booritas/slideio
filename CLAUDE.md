@@ -180,7 +180,18 @@ corpus is named `BIFCorpus*`, and CI runs it with `--gtest_filter=-BIFCorpus*`.
 `GDALTiffPyramid.*` is in the corpus-free `slideio_tests` filter that CI runs
 (`build-validation.yml`, `release.yml`), so every test in that suite must write its
 own fixtures -- they are generated at run time by `src/tests/main/gdaltiffwriter.cpp`
--- and a corpus-dependent test given that suite name breaks CI.
+-- and a corpus-dependent test given that suite name breaks CI. `TiffTools.*` is in
+that filter too: the plain `TEST(TiffTools, ...)` suite writes its TIFFs with libtiff
+at run time, while the corpus-reading `TiffToolsTests` fixture suite stays out of CI.
+
+The OME-TIFF and NDPI suites follow the same positive-filter pattern, since most of
+their suites read the corpus. CI runs `slideio_ometiff_tests` with
+`--gtest_filter=OMETiffDriver.*:OTToolsTests.*:OTDimensionsTest.*` -- the
+`OMETiffDriver` suite writes its own OME-TIFFs with libtiff, the other two are pure
+unit tests, and a corpus test belongs in `OMETiffDriverCorpus` or `OTImageDriverTests`
+-- and `slideio_ndpi_tests` with `--gtest_filter=NDPITiffTools.*`, whose tests write
+their TIFFs with the NDPI libtiff fork at run time. A corpus-dependent test given one
+of these suite names breaks CI.
 
 The LIF driver is the MRXS arrangement again: its synthetic files are committed in
 `src/tests/lif/data/` (written by `auxfiles/lif-fixtures/generate.py`), `.gitattributes`

@@ -1025,7 +1025,7 @@ TEST_F(OTImageDriverTests, concurrentReadsAreByteIdenticalMultifile) {
 	TestTools::concurrentReadIdentityTestAllScenes(filePath, driver);
 }
 
-TEST(OMETiffDriver, channelSignificantBitsFromMetadata) {
+TEST(OMETiffDriverCorpus, channelSignificantBitsFromMetadata) {
     // Pixels/@SignificantBits is 8 in this file, and it is 8-bit storage, so the
     // value proves the attribute was read rather than the width inferred -- the
     // file without the attribute below reports 0, not 8.
@@ -1043,7 +1043,7 @@ TEST(OMETiffDriver, channelSignificantBitsFromMetadata) {
     EXPECT_EQ(scene->getChannelSignificantBits(1), 0);
 }
 
-TEST(OMETiffDriver, channelSignificantBitsAreUnknownWhenNotStated) {
+TEST(OMETiffDriverCorpus, channelSignificantBitsAreUnknownWhenNotStated) {
     // No SignificantBits attribute: 0 for unknown rather than the storage width.
     std::string filePath = TestTools::getTestImagePath("ometiff", "4D-Series/4D-series.ome.tiff");
     SLIDEIO_SKIP_IF_IMAGE_MISSING(filePath);
@@ -1054,7 +1054,7 @@ TEST(OMETiffDriver, channelSignificantBitsAreUnknownWhenNotStated) {
     EXPECT_EQ(slide->getScene(0)->getChannelSignificantBits(0), 0);
 }
 
-TEST(OMETiffDriver, acquisitionTimeFromMetadata) {
+TEST(OMETiffDriverCorpus, acquisitionTimeFromMetadata) {
     // <AcquisitionDate>2011-09-16T10:45:48</AcquisitionDate>, read as UTC so the
     // expectation does not depend on the timezone of the machine running it.
     std::string filePath = TestTools::getTestImagePath(
@@ -1067,7 +1067,7 @@ TEST(OMETiffDriver, acquisitionTimeFromMetadata) {
     EXPECT_EQ(slide->getScene(0)->getAcquisitionTime(), 1316169948LL);
 }
 
-TEST(OMETiffDriver, acquisitionTimeIsUnknownWhenNotStated) {
+TEST(OMETiffDriverCorpus, acquisitionTimeIsUnknownWhenNotStated) {
     std::string filePath = TestTools::getTestImagePath("ometiff", "4D-Series/4D-series.ome.tiff");
     SLIDEIO_SKIP_IF_IMAGE_MISSING(filePath);
     slideio::ometiff::OTImageDriver driver;
@@ -1077,7 +1077,7 @@ TEST(OMETiffDriver, acquisitionTimeIsUnknownWhenNotStated) {
     EXPECT_EQ(slide->getScene(0)->getAcquisitionTime(), 0);
 }
 
-TEST(OMETiffDriver, noPlaneTimestampsWhenTheFileStatesNoDeltaT) {
+TEST(OMETiffDriverCorpus, noPlaneTimestampsWhenTheFileStatesNoDeltaT) {
     // This file carries all 50 Plane elements but none states DeltaT, so there
     // are no per-plane times to report.
     std::string filePath = TestTools::getTestImagePath(
@@ -1268,5 +1268,77 @@ TEST(OMETiffDriver, singleTileSubIfdLevelIsReadExactlyForEveryChannel) {
             expectSameRaster(channelRaster, expected[level][channel]);
         }
     }
+    scene.reset();
+}
+
+namespace
+{
+    // One 64 x 64 page with the given ResolutionUnit and XResolution = YResolution,
+    // and the given Pixels attributes. The defaults are what tifffile writes when
+    // told nothing: ResolutionUnit 1 (no absolute unit) and XResolution 1/1.
+    void writeOmeTiffWithResolution(const std::string& path, const std::string& physicalSize,
+                                    uint16_t resolutionUnit = RESUNIT_NONE, float resolution = 1.f) {
+        const std::string xml =
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            "<OME xmlns=\"http://www.openmicroscopy.org/Schemas/OME/2016-06\">"
+            "<Image ID=\"Image:0\"><Pixels ID=\"Pixels:0\" DimensionOrder=\"XYCZT\" Type=\"uint8\""
+            " SizeX=\"64\" SizeY=\"64\" SizeC=\"1\" SizeZ=\"1\" SizeT=\"1\"" + physicalSize + ">"
+            "<Channel ID=\"Channel:0:0\" SamplesPerPixel=\"1\"/>"
+            "<TiffData IFD=\"0\" PlaneCount=\"1\"/></Pixels></Image></OME>";
+        std::unique_ptr<libtiff::TIFF, TiffCloser> tiff(libtiff::TIFFOpen(path.c_str(), "w"));
+        checkTiff(tiff != nullptr, "TIFFOpen");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_XRESOLUTION, resolution) == 1, "XRESOLUTION");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_YRESOLUTION, resolution) == 1, "YRESOLUTION");
+        checkTiff(libtiff::TIFFSetField(tiff.get(), TIFFTAG_RESOLUTIONUNIT, resolutionUnit) == 1, "RESOLUTIONUNIT");
+        writeTiledDirectory(tiff.get(), fixturePattern(64, 64, 0, 0), 64, xml.c_str(), 0, false);
+    }
+}
+
+// PhysicalSizeX without PhysicalSizeXUnit: the schema default unit is the micrometre.
+TEST(OMETiffDriver, physicalSizeWithoutUnitIsInMicrometres) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithResolution(path, " PhysicalSizeX=\"0.25\" PhysicalSizeY=\"0.5\"");
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.25e-6);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.5e-6);
+    scene.reset();
+}
+
+// No PhysicalSize and ResolutionUnit 1: the size of a pixel is unknown, not 1 m.
+TEST(OMETiffDriver, resolutionUnitNoneGivesUnknownResolution) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithResolution(path, "");
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.);
+    scene.reset();
+}
+
+// Some Python writers spell the micrometre with U+03BC GREEK SMALL LETTER MU
+// rather than U+00B5 MICRO SIGN. Both are the micrometre.
+TEST(OMETiffDriver, physicalSizeWithGreekMuIsInMicrometres) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithResolution(path,
+        " PhysicalSizeX=\"0.25\" PhysicalSizeXUnit=\"\xCE\xBCm\" PhysicalSizeY=\"0.5\" PhysicalSizeYUnit=\"\xCE\xBCm\"");
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.25e-6);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.5e-6);
+    scene.reset();
+}
+
+// A PhysicalSize whose unit cannot be read is not a licence to call the number
+// metres: the TIFF directory resolution, which may well be right, is used instead.
+TEST(OMETiffDriver, physicalSizeWithUnreadableUnitFallsBackToTiffResolution) {
+    slideio::TempFile tmp("ome.tiff");
+    const std::string path = tmp.getPath().string();
+    writeOmeTiffWithResolution(path,
+        " PhysicalSizeX=\"0.25\" PhysicalSizeXUnit=\"furlong\" PhysicalSizeY=\"0.25\" PhysicalSizeYUnit=\"furlong\"",
+        RESUNIT_CENTIMETER, 40000.f);
+    std::shared_ptr<CVScene> scene = openFixtureScene(path);
+    EXPECT_DOUBLE_EQ(scene->getResolution().x, 0.01 / 40000.);
+    EXPECT_DOUBLE_EQ(scene->getResolution().y, 0.01 / 40000.);
     scene.reset();
 }
