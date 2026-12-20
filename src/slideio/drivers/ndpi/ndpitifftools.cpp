@@ -424,7 +424,11 @@ void slideio::NDPITiffTools::scanTiffDirTags(libtiff::TIFF* tiff, int dirIndex, 
     uint16_t units(0);
     libtiff::TIFFGetField(tiff, TIFFTAG_XRESOLUTION, &resx);
     libtiff::TIFFGetField(tiff, TIFFTAG_YRESOLUTION, &resy);
-    libtiff::TIFFGetField(tiff, TIFFTAG_RESOLUTIONUNIT, &units);
+    // Defaulted, not plain: TIFF 6.0 defines the default ResolutionUnit as the
+    // inch, so a file that states XResolution and omits the unit tag is in
+    // dots per inch. This mirrors TiffTools::scanTiffDirTags, which this
+    // function is a copy of; a fix here belongs there too.
+    libtiff::TIFFGetFieldDefaulted(tiff, TIFFTAG_RESOLUTIONUNIT, &units);
     dir.interleaved = planar_config == PLANARCONFIG_CONTIG;
     float posx(0), posy(0);
     libtiff::TIFFGetField(tiff, TIFFTAG_XPOSITION, &posx);
@@ -461,10 +465,6 @@ void slideio::NDPITiffTools::scanTiffDirTags(libtiff::TIFF* tiff, int dirIndex, 
     }
 
     if (units == RESUNIT_INCH && resx > 0 && resy > 0) {
-        dir.res.x = 0.01 / resx;
-        dir.res.y = 0.01 / resy;
-    }
-    else if (units == RESUNIT_INCH && resx > 0 && resy > 0) {
         dir.res.x = 0.0254 / resx;
         dir.res.y = 0.0254 / resy;
     }
@@ -473,8 +473,10 @@ void slideio::NDPITiffTools::scanTiffDirTags(libtiff::TIFF* tiff, int dirIndex, 
         dir.res.y = 0.01 / resy;
     }
     else {
-        dir.res.x = resx;
-        dir.res.y = resy;
+        // RESUNIT_NONE (no absolute unit), or no XResolution: the size of a
+        // pixel is unknown, and the raw value is not a length.
+        dir.res.x = 0.;
+        dir.res.y = 0.;
     }
     dir.position = {posx, posy};
     bool tiled = libtiff::TIFFIsTiled(tiff);

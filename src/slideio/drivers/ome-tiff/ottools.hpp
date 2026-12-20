@@ -23,6 +23,16 @@ namespace slideio
         {
         public:
 			static DataType stringToDataType(const std::string& type);
+            /**@brief Metres per one of the named OME UnitsLength, or nullopt if it is
+             * not a length we can read. "pixel" and "reference frame" are legal values
+             * of the enumeration but not lengths, so they are nullopt too. The
+             * micrometre is accepted spelt with the micro sign (U+00B5), the Greek
+             * small letter mu (U+03BC) or as plain "um". */
+            static std::optional<double> lengthUnitToMeters(const std::string& units);
+            /**@brief value in the named unit as metres, or 0 (unknown) if the unit
+             * cannot be read. Callers that have a better source for the length,
+             * such as the TIFF directory resolution, should ask lengthUnitToMeters
+             * and fall back to it rather than take the 0. */
             static double convertToMeters(double value, const std::string& units);
             static double convertToSeconds(double tResolution, const std::string& units);
             /**@brief Seconds per one of the named OME time unit, or nullopt if it is

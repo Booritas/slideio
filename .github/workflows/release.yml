@@ -211,7 +211,16 @@ jobs:
           set -euo pipefail
           exe="${{ matrix.bin_dir }}/slideio_tests"
           if [ "${RUNNER_OS}" = "Windows" ]; then exe="${exe}.exe"; fi
-          "$exe" --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiledAreaDownscale.*"
+          "$exe" --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiledAreaDownscale.*:TiffTools.*"
+          # OME-TIFF suites that write their own fixtures; OTImageDriverTests,
+          # TiffDataTests, OTImageDriverColorProfile and OMETiffDriverCorpus read the corpus.
+          ometiff="${{ matrix.bin_dir }}/slideio_ometiff_tests"
+          if [ "${RUNNER_OS}" = "Windows" ]; then ometiff="${ometiff}.exe"; fi
+          "$ometiff" --gtest_filter="OMETiffDriver.*:OTToolsTests.*:OTDimensionsTest.*"
+          # The NDPI directory-scan tests over TIFFs written at run time.
+          ndpi="${{ matrix.bin_dir }}/slideio_ndpi_tests"
+          if [ "${RUNNER_OS}" = "Windows" ]; then ndpi="${ndpi}.exe"; fi
+          "$ndpi" --gtest_filter="NDPITiffTools.*"
           # MRXS suites over the fixtures committed in src/tests/mrxs/data only.
           mrxs="${{ matrix.bin_dir }}/slideio_mrxs_tests"
           if [ "${RUNNER_OS}" = "Windows" ]; then mrxs="${mrxs}.exe"; fi

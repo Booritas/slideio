@@ -311,7 +311,7 @@ TEST_F(TiffToolsTests, openFileUtf8)
 }
 
 
-TEST(TiffTools, iccProfileIsEmptyWhenTheTagIsAbsent)
+TEST_F(TiffToolsTests, iccProfileIsEmptyWhenTheTagIsAbsent)
 {
     // Most TIFF-family slides carry no ICC tag; the field must stay empty
     // rather than holding stale bytes from a previous directory.
@@ -577,4 +577,74 @@ TEST(TiffTools, readImageDepth)
     slideio::TempFile without("tif");
     writeTinyTiled(without.getPath().string(), nullptr, nullptr);
     EXPECT_EQ(1U, readDepth(without.getPath().string()));
+}
+
+namespace
+{
+    // One 64 x 64 8-bit page carrying XResolution and YResolution, and the given
+    // ResolutionUnit when it is non-zero; 0 leaves the tag out of the file.
+    void writeTiffWithResolution(const std::string& path, float resolution, uint16_t resolutionUnit)
+    {
+        libtiff::TIFF* tiff = slideio::TiffTools::openTiffFile(path, false);
+        ASSERT_TRUE(tiff != nullptr) << "Failed to create temporary TIFF file";
+        libtiff::TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, 8U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, 1U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+        libtiff::TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+        libtiff::TIFFSetField(tiff, TIFFTAG_ROWSPERSTRIP, 64U);
+        libtiff::TIFFSetField(tiff, TIFFTAG_XRESOLUTION, resolution);
+        libtiff::TIFFSetField(tiff, TIFFTAG_YRESOLUTION, resolution);
+        if (resolutionUnit != 0) {
+            libtiff::TIFFSetField(tiff, TIFFTAG_RESOLUTIONUNIT, resolutionUnit);
+        }
+        std::vector<uint8_t> stripData(64 * 64, 0);
+        libtiff::TIFFWriteEncodedStrip(tiff, 0, stripData.data(), (int)stripData.size());
+        slideio::TiffTools::closeTiffFile(tiff);
+    }
+
+    slideio::Resolution scanResolution(const std::string& path)
+    {
+        std::vector<slideio::TiffDirectory> directories;
+        slideio::TiffTools::scanFile(path, directories);
+        if (directories.empty()) {
+            throw std::runtime_error("No directories found in temp TIFF");
+        }
+        return directories[0].res;
+    }
+}
+
+// TIFF 6.0 defines the default ResolutionUnit as the inch, so a file that
+// states XResolution and YResolution but omits the unit tag is in dots per inch.
+TEST(TiffTools, resolutionWithoutUnitTagIsInDotsPerInch)
+{
+    slideio::TempFile tempTiff("tiff");
+    const std::string path = tempTiff.getPath().string();
+    writeTiffWithResolution(path, 40000.f, 0);
+    const slideio::Resolution res = scanResolution(path);
+    EXPECT_DOUBLE_EQ(res.x, 0.0254 / 40000.);
+    EXPECT_DOUBLE_EQ(res.y, 0.0254 / 40000.);
+}
+
+TEST(TiffTools, resolutionInInchesIsConverted)
+{
+    slideio::TempFile tempTiff("tiff");
+    const std::string path = tempTiff.getPath().string();
+    writeTiffWithResolution(path, 25400.f, RESUNIT_INCH);
+    const slideio::Resolution res = scanResolution(path);
+    EXPECT_DOUBLE_EQ(res.x, 1e-6);
+    EXPECT_DOUBLE_EQ(res.y, 1e-6);
+}
+
+// A ResolutionUnit of 1 says the numbers have no absolute unit: the size of a
+// pixel is unknown, and the raw XResolution is not a length.
+TEST(TiffTools, resolutionUnitNoneGivesUnknownResolution)
+{
+    slideio::TempFile tempTiff("tiff");
+    const std::string path = tempTiff.getPath().string();
+    writeTiffWithResolution(path, 1.f, RESUNIT_NONE);
+    const slideio::Resolution res = scanResolution(path);
+    EXPECT_DOUBLE_EQ(res.x, 0.);
+    EXPECT_DOUBLE_EQ(res.y, 0.);
 }

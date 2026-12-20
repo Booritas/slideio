@@ -34,6 +34,18 @@ TEST_F(OTToolsTests, convertToMeters_Micrometer) {
     EXPECT_DOUBLE_EQ(OTTools::convertToMeters(100.0, "\xC2\xB5m"), 100.0e-6);
 }
 
+TEST_F(OTToolsTests, convertToMeters_Micrometer_GreekMu) {
+    // U+03BC GREEK SMALL LETTER MU, which some Python writers emit instead of
+    // U+00B5 MICRO SIGN; the two look alike and both mean the micrometre.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "\xCE\xBCm"), 1.0e-6);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(0.25, "\xCE\xBCm"), 0.25e-6);
+}
+
+TEST_F(OTToolsTests, convertToMeters_Line) {
+    // The OME UnitsLength "li" is the line, a twelfth of an inch.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(12.0, "li"), 0.0254);
+}
+
 TEST_F(OTToolsTests, convertToMeters_Micrometer_ASCII) {
     // ASCII alternative
     EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "um"), 1.0e-6);
@@ -73,12 +85,20 @@ TEST_F(OTToolsTests, convertToMeters_Attometer) {
     EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "am"), 1.0e-18);
 }
 
+TEST_F(OTToolsTests, convertToMeters_Zettameter) {
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Zm"), 1.0e21);
+}
+
 TEST_F(OTToolsTests, convertToMeters_Zeptometer) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Zm"), 1.0e-21);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "zm"), 1.0e-21);
+}
+
+TEST_F(OTToolsTests, convertToMeters_Yottameter) {
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Ym"), 1.0e24);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Yoctometer) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Ym"), 1.0e-24);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "ym"), 1.0e-24);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Angstrom) {
@@ -89,13 +109,13 @@ TEST_F(OTToolsTests, convertToMeters_Angstrom) {
 
 // Test metric prefixes - large units
 TEST_F(OTToolsTests, convertToMeters_Dekameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "dam"), 0.1);
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(10.0, "dam"), 1.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "dam"), 10.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(10.0, "dam"), 100.0);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Hectometer) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "hm"), 10.0);
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(5.0, "hm"), 50.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "hm"), 100.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(5.0, "hm"), 500.0);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Kilometer) {
@@ -104,23 +124,23 @@ TEST_F(OTToolsTests, convertToMeters_Kilometer) {
 }
 
 TEST_F(OTToolsTests, convertToMeters_Megameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Mm"), 0.001);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Mm"), 1.0e6);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Gigameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Gm"), 1.0e-9);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Gm"), 1.0e9);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Terameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Tm"), 1.0e-12);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Tm"), 1.0e12);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Petameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Pm"), 1.0e-15);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Pm"), 1.0e15);
 }
 
 TEST_F(OTToolsTests, convertToMeters_Exameter) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Em"), 1.0e-18);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "Em"), 1.0e18);
 }
 
 // Test imperial units
@@ -148,7 +168,8 @@ TEST_F(OTToolsTests, convertToMeters_Yard) {
 }
 
 TEST_F(OTToolsTests, convertToMeters_Mile) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "mi"), 1609.34);
+    // The international mile is exactly 1609.344 m.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "mi"), 1609.344);
 }
 
 // Test astronomical units
@@ -166,21 +187,28 @@ TEST_F(OTToolsTests, convertToMeters_Parsec) {
 
 // Test typographic units
 TEST_F(OTToolsTests, convertToMeters_Point) {
-    expectNear(OTTools::convertToMeters(1.0, "pt"), 0.000352777778);
-    expectNear(OTTools::convertToMeters(72.0, "pt"), 0.0254, 1e-6);
+    // The point is exactly a seventy-second of an inch.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "pt"), 0.0254 / 72.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(72.0, "pt"), 0.0254);
 }
 
-// Test pixel unit (should return value unchanged)
+// Test pixel unit (not a length: unknown, which is 0)
 TEST_F(OTToolsTests, convertToMeters_Pixel) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "pixel"), 1.0);
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(100.0, "pixel"), 100.0);
+    // A pixel is not a length: the size of a pixel is unknown, which slideio spells 0.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "pixel"), 0.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(100.0, "pixel"), 0.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, "reference frame"), 0.0);
 }
 
 // Test unknown units (should return value unchanged and log warning)
 TEST_F(OTToolsTests, convertToMeters_UnknownUnit) {
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(5.0, "unknown"), 5.0);
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(10.0, "xyz"), 10.0);
-    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, ""), 1.0);
+    // A unit we cannot read is not a licence to call the number metres.
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(5.0, "unknown"), 0.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(10.0, "xyz"), 0.0);
+    EXPECT_DOUBLE_EQ(OTTools::convertToMeters(1.0, ""), 0.0);
+    EXPECT_FALSE(OTTools::lengthUnitToMeters("xyz").has_value());
+    EXPECT_FALSE(OTTools::lengthUnitToMeters("").has_value());
+    EXPECT_FALSE(OTTools::lengthUnitToMeters("pixel").has_value());
 }
 
 // Test edge cases

@@ -35,10 +35,26 @@ marked **Breaking** below summarise them.
 
 - **OME-TIFF**: `PhysicalSizeX` and `PhysicalSizeY` without a unit attribute
   were ignored, and the scene used the TIFF directory resolution. They now use
-  the schema default, the micrometre, as the Z resolution already does.
+  the schema default, the micrometre, as the Z resolution already does. The
+  micrometre is also recognised when spelt with the Greek small letter mu
+  (U+03BC) instead of the micro sign (U+00B5), as some Python writers do.
+- **OME-TIFF**: a `PhysicalSize` unit that cannot be read -- a typo, an empty
+  string, `pixel` or `reference frame` -- returned the number as metres. The
+  scene now falls back to the TIFF directory resolution instead, and the
+  conversion reports 0 (unknown) for such a unit.
+- **OME-TIFF**: the length-unit table had the large SI prefixes inverted (`Mm`,
+  `Gm`, `Tm`, `Pm`, `Em` read as their small counterparts), `dam` and `hm` too
+  small, `Ym` and `Zm` taken for the yocto- and zeptometre (now `ym` and `zm`),
+  and no `li` (line). All are fixed.
 - **TIFF**: a `ResolutionUnit` of 1 (no absolute unit) gave the raw
-  `XResolution` as metres per pixel. The resolution is now 0 (unknown). This
-  also changes the GDAL and PKE drivers, which read the same directory value.
+  `XResolution` as metres per pixel. The resolution is now 0 (unknown). A file
+  that omits the `ResolutionUnit` tag is read as dots per inch, which TIFF 6.0
+  defines as the default; it used to give the raw value too. This changes every
+  reader that takes the directory resolution: the GDAL and PKE drivers, and
+  the OME-TIFF fallback when `PhysicalSize` is absent.
+- **NDPI**: the driver's own copy of the directory scan had the same fall-through
+  for `ResolutionUnit` 1 and an absent tag, and converted an inch-unit
+  resolution with the centimetre factor. Both are fixed as for TIFF above.
 
 ## [2.11.1] - 2026-11-22
 
