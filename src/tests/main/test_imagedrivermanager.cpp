@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
+#include <atomic>
+#include <cstdlib>
 #include <functional>
+#include <iostream>
+#include <thread>
 
 #include "slideio/core/imagedriver.hpp"
 #include "slideio/slideio/imagedrivermanager.hpp"
@@ -138,4 +142,60 @@ TEST(ImageDriverManagerOptions, validationRunsBeforeTheFileIsTouched)
         slideio::openSlide("Z:/no/such/dir/x.mrxs", "AUTO", {{"nosuch.x", "1"}});
     });
     EXPECT_NE(std::string::npos, message.find("unknown driver 'nosuch'")) << message;
+}
+
+namespace
+{
+    // Runs in a child process (see the death-test style below). What matters is
+    // that the first touch of ImageDriverManager in that process comes from
+    // several threads at once: nothing here has called into it yet.
+    void firstTouchFromManyThreads()
+    {
+        constexpr int threadCount = 16;
+        std::atomic<int> ready{0};
+        std::atomic<bool> go{false};
+        std::vector<std::vector<std::string>> seen(threadCount);
+        std::vector<std::thread> threads;
+        for (int i = 0; i < threadCount; ++i) {
+            threads.emplace_back([&, i] {
+                ++ready;
+                while (!go.load()) {
+                }
+                seen[i] = slideio::ImageDriverManager::getDriverIDs();
+            });
+        }
+        while (ready.load() < threadCount) {
+        }
+        go = true;
+        for (auto& t : threads) {
+            t.join();
+        }
+        const std::vector<std::string> complete = slideio::ImageDriverManager::getDriverIDs();
+        int wrong = 0;
+        for (int i = 0; i < threadCount; ++i) {
+            if (seen[i] != complete) {
+                ++wrong;
+                std::cerr << "thread " << i << " saw " << seen[i].size() << " of "
+                          << complete.size() << " drivers\n";
+            }
+        }
+        if (wrong == 0) {
+            std::cerr << "every thread saw all " << complete.size() << " drivers\n";
+        }
+        std::exit(wrong == 0 ? 0 : 1);
+    }
+}
+
+// Every other test in this binary has initialised the driver map long before
+// this one runs, so the race it guards -- initialize() populating the static
+// map while another thread reads it -- can only be reproduced in a process
+// where nothing has touched the map yet. The threadsafe death-test style gives
+// exactly that: the child is re-executed from scratch, not forked, and runs
+// nothing but this test up to the statement under test. The suite is in the
+// corpus-free CI filter, including the ThreadSanitizer run, which reports the
+// race even on an interleaving where every thread happens to see a full list.
+TEST(ImageDriverManagerInit, concurrentFirstCallsAllSeeEveryDriver)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(firstTouchFromManyThreads(), testing::ExitedWithCode(0), "every thread saw all");
 }

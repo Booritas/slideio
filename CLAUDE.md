@@ -183,6 +183,11 @@ own fixtures -- they are generated at run time by `src/tests/main/gdaltiffwriter
 -- and a corpus-dependent test given that suite name breaks CI. `TiffTools.*` is in
 that filter too: the plain `TEST(TiffTools, ...)` suite writes its TIFFs with libtiff
 at run time, while the corpus-reading `TiffToolsTests` fixture suite stays out of CI.
+`ImageDriverManagerInit.*` is in it as well, deliberately including the
+ThreadSanitizer run: its one test re-executes the binary as a death-test child so
+that the first touch of `ImageDriverManager` in a process comes from many threads
+at once, which is the only place the `call_once` guard on `initialize()` can be
+observed. It opens no file; keep the suite corpus-free.
 
 The OME-TIFF and NDPI suites follow the same positive-filter pattern, since most of
 their suites read the corpus. CI runs `slideio_ometiff_tests` with
