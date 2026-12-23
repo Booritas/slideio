@@ -23,6 +23,7 @@
 #include "slideio/drivers/nd2/nd2imagedriver.hpp"
 #include "slideio/core/log.hpp"
 #include "slideio/imagetools/tiffmessagehandler.hpp"
+#include <mutex>
 
 using namespace slideio;
 std::map<std::string, std::shared_ptr<ImageDriver>> ImageDriverManager::driverMap;
@@ -65,7 +66,13 @@ std::shared_ptr<slideio::ImageDriver> ImageDriverManager::findDriver(const std::
 
 void ImageDriverManager::initialize()
 {
-    if(driverMap.empty())
+    // call_once, not the emptiness check it replaces: two first calls on
+    // different threads both saw an empty map and populated it concurrently,
+    // which corrupts the heap (ImageDriverManagerInit in the tests reproduces
+    // it). The Python binding was shielded by the GIL until open_slide started
+    // releasing it. Once the flag is set the map is only ever read.
+    static std::once_flag once;
+    std::call_once(once, []
     {
         SLIDEIO_LOG(INFO) << "Initialization ImageDriverManager";
         installTiffMessageHandlers();
@@ -133,7 +140,7 @@ void ImageDriverManager::initialize()
             auto driver = std::make_shared<GDALImageDriver>();
             driverMap[driver->getID()] = driver;
         }
-    }
+    });
 }
 
 std::shared_ptr<CVSlide> ImageDriverManager::openSlide(const std::string& filePath, const std::string& driverName)

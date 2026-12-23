@@ -33,6 +33,12 @@ marked **Breaking** below summarise them.
 
 ### Fixed
 
+- **ImageDriverManager**: the driver table was populated under an emptiness
+  check, not a lock, so two threads whose first call into the library overlapped
+  -- `openSlide`, `getDriverIDs` or `findDriver` -- could both populate it at
+  once and corrupt the heap. Initialisation is now `call_once`-guarded. Python
+  callers were shielded by the GIL until `open_slide` started releasing it
+  around the native open.
 - **OME-TIFF**: `PhysicalSizeX` and `PhysicalSizeY` without a unit attribute
   were ignored, and the scene used the TIFF directory resolution. They now use
   the schema default, the micrometre, as the Z resolution already does. The

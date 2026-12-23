@@ -211,7 +211,7 @@ jobs:
           set -euo pipefail
           exe="${{ matrix.bin_dir }}/slideio_tests"
           if [ "${RUNNER_OS}" = "Windows" ]; then exe="${exe}.exe"; fi
-          "$exe" --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiledAreaDownscale.*:TiffTools.*"
+          "$exe" --gtest_filter="FileReader.*:ContextPool.*:ImageDriverManagerInit.*:GDALTiffPyramid.*:TiledAreaDownscale.*:TiffTools.*"
           # OME-TIFF suites that write their own fixtures; OTImageDriverTests,
           # TiffDataTests, OTImageDriverColorProfile and OMETiffDriverCorpus read the corpus.
           ometiff="${{ matrix.bin_dir }}/slideio_ometiff_tests"
@@ -414,7 +414,7 @@ jobs:
               python3 install.py -a conan -c release
               python3 install.py -a configure-only -c release
               python3 install.py -a build-only -c release
-              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiledAreaDownscale.*"
+              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:ImageDriverManagerInit.*:GDALTiffPyramid.*:TiledAreaDownscale.*"
               ./build/release/bin/slideio_mrxs_tests --gtest_filter="-MRXSCorpus*"
               ./build/release/bin/slideio_bif_tests --gtest_filter="-BIFCorpus*"
               ./build/release/bin/slideio_lif_tests --gtest_filter="-LIFCorpus*"

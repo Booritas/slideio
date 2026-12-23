@@ -203,7 +203,7 @@ jobs:
       - name: FileReader, ContextPool and GDAL pyramid tests under ThreadSanitizer
         env:
           OPENCV_FOR_THREADS_NUM: "1"
-        run: ./build/debug/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiffTools.*"
+        run: ./build/debug/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:ImageDriverManagerInit.*:GDALTiffPyramid.*:TiffTools.*"
 
       # The OME-TIFF suites that write their own fixtures at run time;
       # OTImageDriverTests, TiffDataTests, OTImageDriverColorProfile and
@@ -317,7 +317,7 @@ jobs:
               python3 install.py -a configure-only -c release
               python3 install.py -a build-only -c release
               # The suites that need no slide corpus, as elsewhere in this file.
-              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:GDALTiffPyramid.*:TiffTools.*"
+              ./build/release/bin/slideio_tests --gtest_filter="FileReader.*:ContextPool.*:ImageDriverManagerInit.*:GDALTiffPyramid.*:TiffTools.*"
               ./build/release/bin/slideio_ometiff_tests --gtest_filter="OMETiffDriver.*:OTToolsTests.*:OTDimensionsTest.*"
               ./build/release/bin/slideio_ndpi_tests --gtest_filter="NDPITiffTools.*"
               ./build/release/bin/slideio_mrxs_tests --gtest_filter="-MRXSCorpus*"
