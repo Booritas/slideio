@@ -518,7 +518,8 @@ void TiffTools::scanTiffDirTags(libtiff::TIFF* tiff, int dirIndex, int64_t dirOf
     uint16_t compress(0);
     uint16_t planar_config(0);
     uint32_t width(0), height(0), tile_width(0), tile_height(0);
-    libtiff::TIFFGetField(tiff, TIFFTAG_SAMPLESPERPIXEL, &dirchnls);
+    // Absent in some writers (Pillow's greyscale TIFFs); the TIFF default is 1.
+    libtiff::TIFFGetFieldDefaulted(tiff, TIFFTAG_SAMPLESPERPIXEL, &dirchnls);
     libtiff::TIFFGetField(tiff, TIFFTAG_BITSPERSAMPLE, &dirbits);
     libtiff::TIFFGetField(tiff, TIFFTAG_COMPRESSION, &compress);
     libtiff::TIFFGetField(tiff, TIFFTAG_IMAGEWIDTH, &width);

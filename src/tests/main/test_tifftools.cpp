@@ -7,6 +7,8 @@
 #include "opencv2/imgproc.hpp"
 #include "slideio/imagetools/tiffkeeper.hpp"
 #include "slideio/slideio/imagedrivermanager.hpp"
+#include "slideio/slideio/slide.hpp"
+#include "slideio/slideio/slideio.hpp"
 #include "slideio/imagetools/icctransform.hpp"
 #include "slideio/core/tools/tempfile.hpp"
 #include "slideio/imagetools/libtiff.hpp"
@@ -647,4 +649,52 @@ TEST(TiffTools, resolutionUnitNoneGivesUnknownResolution)
     const slideio::Resolution res = scanResolution(path);
     EXPECT_DOUBLE_EQ(res.x, 0.);
     EXPECT_DOUBLE_EQ(res.y, 0.);
+}
+
+TEST(TiffTools, missingSamplesPerPixelReadsAsOneChannel)
+{
+    // A greyscale TIFF written without the SamplesPerPixel tag (Pillow's default):
+    // the TIFF specification's default is 1.
+    const int width = 32, height = 16;
+    slideio::TempFile tempFile("tif");
+    const std::string path = tempFile.getPath().string();
+    {
+        slideio::TIFFKeeper tiff(path, false);
+        libtiff::TIFF* hFile = tiff.getHandle();
+        libtiff::TIFFSetField(hFile, TIFFTAG_IMAGEWIDTH, width);
+        libtiff::TIFFSetField(hFile, TIFFTAG_IMAGELENGTH, height);
+        libtiff::TIFFSetField(hFile, TIFFTAG_BITSPERSAMPLE, 8);
+        libtiff::TIFFSetField(hFile, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+        libtiff::TIFFSetField(hFile, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
+        libtiff::TIFFSetField(hFile, TIFFTAG_ROWSPERSTRIP, height);
+        libtiff::TIFFSetField(hFile, TIFFTAG_COMPRESSION, COMPRESSION_NONE);
+        std::vector<uint8_t> row(width);
+        for (int y = 0; y < height; ++y) {
+            std::fill(row.begin(), row.end(), static_cast<uint8_t>(y));
+            ASSERT_EQ(1, libtiff::TIFFWriteScanline(hFile, row.data(), y, 0));
+        }
+        ASSERT_EQ(1, libtiff::TIFFWriteDirectory(hFile));
+    }
+    {
+        slideio::TIFFKeeper check(path);
+        uint16_t samples = 99;
+        ASSERT_EQ(0, libtiff::TIFFGetField(check.getHandle(), TIFFTAG_SAMPLESPERPIXEL, &samples))
+            << "the fixture must not carry the tag";
+    }
+
+    slideio::TIFFKeeper tiff(path);
+    slideio::TiffDirectory dir;
+    slideio::TiffTools::scanTiffDir(tiff.getHandle(), 0, 0, dir);
+    EXPECT_EQ(1, dir.channels);
+    EXPECT_EQ(width, dir.width);
+    EXPECT_EQ(height, dir.height);
+    cv::Mat raster;
+    ASSERT_NO_THROW(slideio::TiffTools::readStripedDir(tiff.getHandle(), dir, raster));
+    EXPECT_EQ(cv::Size(width, height), raster.size());
+    EXPECT_EQ(CV_8UC1, raster.type());
+    EXPECT_EQ(5, raster.at<uint8_t>(5, 0));
+
+    std::shared_ptr<slideio::Slide> slide = slideio::openSlide(path, "");
+    ASSERT_TRUE(slide);
+    EXPECT_EQ(1, slide->getScene(0)->getNumChannels());
 }
