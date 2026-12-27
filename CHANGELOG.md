@@ -61,6 +61,8 @@ marked **Breaking** below summarise them.
 - **NDPI**: the driver's own copy of the directory scan had the same fall-through
   for `ResolutionUnit` 1 and an absent tag, and converted an inch-unit
   resolution with the centimetre factor. Both are fixed as for TIFF above.
+- **TIFF**: a directory without `SamplesPerPixel` is read as one channel, the
+  TIFF default, instead of zero.
 
 ## [2.11.1] - 2026-11-22
 
