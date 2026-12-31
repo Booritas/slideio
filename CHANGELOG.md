@@ -31,6 +31,20 @@ marked **Breaking** below summarise them.
   run one at a time per file to bound memory. The handles a TIFF reads through
   come from one pool per file, bounded whatever the page count.
 
+### Changed
+
+- **Build**: jbig-kit is no longer linked. It reached every slideio library two
+  ways: conan center's libtiff 4.6.0 recipe enables its `jbig` option by
+  default, and the NDPI driver's in-tree libtiff fork was configured with the
+  codec on. Both are now off (`libtiff/*:jbig=False` in every conan profile,
+  `jbig OFF` for the fork). Nothing is lost: JBIG is a bilevel (1-bit) codec
+  and slideio's TIFF reader accepts only 8/16/32/64 bits per sample, so no
+  JBIG-compressed directory was ever decodable; a file carrying the tag still
+  opens and still reports `Compression::JBIG`. jbig-kit is GPL-2.0, so this
+  also removes a copyleft component from the shipped binaries and wheels.
+  Expect libtiff to rebuild from source once per machine: the option changes
+  its conan package id.
+
 ### Fixed
 
 - **ImageDriverManager**: the driver table was populated under an emptiness

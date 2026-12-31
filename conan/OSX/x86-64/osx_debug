@@ -32,6 +32,10 @@ opencv/*:with_imgcodec_hdr= False
 opencv/*:with_imgcodec_pfm= False
 opencv/*:with_imgcodec_pxm= False
 opencv/*:with_imgcodec_sunraster= False
+# JBIG is a bilevel (1-bit) codec slideio cannot read -- its TIFF reader stops at
+# anything but 8/16/32/64 bits per sample -- and jbig-kit is GPL-2.0. Keep it out
+# of every binary. The NDPI driver's in-tree libtiff fork is built without it too.
+libtiff/*:jbig=False
 dcmtk/*:wide_io=True
 dcmtk/*:default_dict=builtin
 dcmtk/*:builtin_dictionary=True

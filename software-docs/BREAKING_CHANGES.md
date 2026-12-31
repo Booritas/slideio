@@ -1439,7 +1439,9 @@ speed difference in the NDPI driver only, not a correctness one, and
 `REQUIRE_SIMD` is left at its default so a missing NASM degrades rather than
 fails. And the codec set is pinned to what the recipe configured -- zlib,
 libdeflate, lzma, jbig, zstd, webp and the C++ API on, lerc and jpeg12 off --
-rather than left to libtiff's autodetection.
+rather than left to libtiff's autodetection. (jbig has since been turned off
+again, in every libtiff slideio builds; see the CHANGELOG entry "jbig-kit is
+no longer linked".)
 
 ### pole is a submodule, not a conan package
 

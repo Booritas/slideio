@@ -415,7 +415,7 @@ The NDPI driver's two forks are also submodules rather than Conan packages:
 `ndpi-libjpeg-turbo/2.1.2@slideio/stable` and `ndpi-libtiff/4.3.0@slideio/stable`
 packages. Unlike jpegxrcodec they are added from
 `src/slideio/drivers/ndpi/CMakeLists.txt`, not the root: ndpi-tiff needs zlib,
-libdeflate, xz_utils, jbig, zstd and libwebp, which are on `CMAKE_PREFIX_PATH`
+libdeflate, xz_utils, zstd and libwebp, which are on `CMAKE_PREFIX_PATH`
 only inside the directory where that driver's Conan files are generated, and the
 ndpi driver is their only consumer.
 
@@ -430,21 +430,33 @@ need.
 ndpi-tiff is a pristine submodule, so the `ndpi-libtiff` recipe's
 `4.3.0-0001-cmake-dependencies.patch` cannot be applied to it. Shim find modules
 in `cmake-scripts/ndpi-tiff-deps/` do the same job from outside, publishing the
-imported-target names libtiff links (`Deflate::Deflate`, `JBIG::JBIG`,
-`ZSTD::ZSTD`, `WebP::WebP`) from the ones Conan actually provides, and resolving
+imported-target names libtiff links (`Deflate::Deflate`, `ZSTD::ZSTD`,
+`WebP::WebP`) from the ones Conan actually provides, and resolving
 `find_package(JPEG)` to the in-tree `jpeg-static`. They are deliberately not
 `GLOBAL`: the vsi, ome-tiff and phtiff modules have their own `JPEG::JPEG` from
 the regular libjpeg.
 
 Two things about that arrangement are easy to break. The ndpi-tiff subdirectory
 sets `CMAKE_FIND_PACKAGE_PREFER_CONFIG OFF`, because the Conan toolchain turns
-it on and config mode would match `jbig-config.cmake` for `find_package(JBIG)`
+it on and config mode would match `zstd-config.cmake` for `find_package(ZSTD)`
 on a case-insensitive filesystem -- reporting success while creating
-`jbig::jbig` instead of the `JBIG::JBIG` libtiff links. And the shims are handed
-their include directories explicitly, derived from `<pkg>_PACKAGE_FOLDER_<CONFIG>`:
-for libdeflate, jbig and zstd, Conan's `<pkg>_INCLUDE_DIRS_<CONFIG>` arrives
-empty in this graph even though the libraries and link interface are intact, so
-relying on it silently loses the headers and libtiff fails on `libdeflate.h`.
+`zstd::libzstd_static` instead of the `ZSTD::ZSTD` libtiff links. And the shims
+are handed their include directories explicitly, derived from
+`<pkg>_PACKAGE_FOLDER_<CONFIG>`: for libdeflate and zstd, Conan's
+`<pkg>_INCLUDE_DIRS_<CONFIG>` arrives empty in this graph even though the
+libraries and link interface are intact, so relying on it silently loses the
+headers and libtiff fails on `libdeflate.h`.
+
+**No build links jbig-kit, deliberately.** JBIG is libtiff's bilevel (1-bit)
+codec; slideio's TIFF reader rejects anything but 8/16/32/64 bits per sample,
+so a JBIG-compressed directory was never readable, and jbig-kit is GPL-2.0,
+which must not be statically linked into a shipped library or wheel. Every
+profile under `conan/` sets `libtiff/*:jbig=False` (conan center's libtiff 4.6.0
+recipe defaults it to True; 4.7.x default to False), and the ndpi driver builds
+its libtiff fork with `jbig OFF` and `CMAKE_DISABLE_FIND_PACKAGE_JBIG`. The
+`Compression::JBIG*` enum values are tag names for metadata and stay. A new
+profile must carry the option; a libtiff bump that drops the option silently
+reintroduces the library.
 
 spdlog is a static library linked `PRIVATE` into `slideio-core` alone. That is a
 link-time-singleton constraint, not an ordinary dependency: the logging
