@@ -115,8 +115,15 @@ bool TestTools::skipsMissingImages()
 
 bool TestTools::imageExists(const std::string& path)
 {
+    // Test paths are UTF-8, like every path the library takes. On Windows a
+    // std::filesystem::path built from a narrow std::string is decoded in the
+    // ANSI code page instead, so the bytes of a non-ASCII name turn into a
+    // directory that does not exist and the test skips over a file that is
+    // there -- every openFileUtf8 test, with SLIDEIO_SKIP_MISSING_IMAGES set.
+    // u8path decodes as UTF-8 everywhere; the library's own opens go through
+    // Tools::toWstring for the same reason.
     std::error_code error;
-    return std::filesystem::exists(path, error);
+    return std::filesystem::exists(std::filesystem::u8path(path), error);
 }
 
 bool TestTools::imageDirExists(const std::string& subfolder)
@@ -131,7 +138,9 @@ bool TestTools::imageDirExists(const std::string& subfolder)
     if (!subfolder.empty()) {
         dir += std::string("/") + subfolder;
     }
-    return imageExists(std::filesystem::path(dir).lexically_normal().string());
+    // u8string(), not string(): the latter re-encodes in the ANSI code page on
+    // Windows and would undo what imageExists is careful to do.
+    return imageExists(std::filesystem::u8path(dir).lexically_normal().u8string());
 }
 
 bool TestTools::isFileHeldOpen(const std::string& path)
